@@ -2,6 +2,7 @@
 
 The script runs the real CLI without account credentials.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -16,12 +17,20 @@ from pathlib import Path
 
 
 def verify_cli(version: str) -> None:
-    args = ["--refresh-package", "gf-cli", "--default-index", "https://pypi.org/simple",
-            "--from", f"gf-cli=={version}"]
-    result = subprocess.run(["uvx", *args, "gf", "version"], check=True,
-                            capture_output=True, text=True, timeout=180)
+    args = [
+        "--refresh-package",
+        "gf-cli",
+        "--default-index",
+        "https://pypi.org/simple",
+        "--from",
+        f"gf-cli=={version}",
+    ]
+    result = subprocess.run(
+        ["uvx", *args, "gf", "version"], check=True, capture_output=True, text=True, timeout=180
+    )
     if result.stdout.strip() != f"gf-cli {version}":
         raise ValueError("PyPI 安装后的 CLI 版本不一致")
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -38,14 +47,20 @@ def main() -> None:
         try:
             request = urllib.request.Request(
                 "https://pypi.org/simple/gf-cli/",
-                headers={"Accept": "application/vnd.pypi.simple.v1+json", "Cache-Control": "no-cache"},
+                headers={
+                    "Accept": "application/vnd.pypi.simple.v1+json",
+                    "Cache-Control": "no-cache",
+                },
             )
             with urllib.request.urlopen(request, timeout=20) as response:
                 data = json.load(response)
             wheel_prefix = "gf_cli-" + args.version + "-"
             sdists = {"gf_cli-" + args.version + ".tar.gz", "gf-cli-" + args.version + ".tar.gz"}
-            files = {value["filename"]: value for value in data["files"]
-                     if value["filename"].startswith(wheel_prefix) or value["filename"] in sdists}
+            files = {
+                value["filename"]: value
+                for value in data["files"]
+                if value["filename"].startswith(wheel_prefix) or value["filename"] in sdists
+            }
             if args.existing_only and not files:
                 print("New PyPI version; no existing artifacts")
                 return
@@ -53,7 +68,11 @@ def main() -> None:
                 if args.existing_only and artifact.name not in files:
                     continue
                 remote = files[artifact.name]
-                if remote.get("yanked", False) is not False or remote["hashes"]["sha256"] != hashlib.sha256(artifact.read_bytes()).hexdigest():
+                if (
+                    remote.get("yanked", False) is not False
+                    or remote["hashes"]["sha256"]
+                    != hashlib.sha256(artifact.read_bytes()).hexdigest()
+                ):
                     raise ValueError("PyPI 工件与通过检查的构建产物不一致")
             if set(files) - {p.name for p in artifacts}:
                 raise ValueError("PyPI 存在构建范围外的工件")
@@ -61,8 +80,15 @@ def main() -> None:
                 print("Existing PyPI artifact hashes match checked build")
                 return
             verify_cli(args.version)
-            print(json.dumps({"version": args.version, "artifact_hashes_match": True,
-                              "cli_version_verified": True}))
+            print(
+                json.dumps(
+                    {
+                        "version": args.version,
+                        "artifact_hashes_match": True,
+                        "cli_version_verified": True,
+                    }
+                )
+            )
             return
         except ValueError:
             raise

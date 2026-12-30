@@ -39,12 +39,19 @@ def publish_one(folder: Path) -> None:
         raise FileNotFoundError(f"{folder} 没有图片")
 
     cmd = [
-        "gf", "item", "publish",
-        "--title", meta["title"],
-        "--desc", meta["desc"],
-        "--price", str(meta["price"]),
-        "--images", ",".join(str(p) for p in images),
-        "--format", "json",
+        "gf",
+        "item",
+        "publish",
+        "--title",
+        meta["title"],
+        "--desc",
+        meta["desc"],
+        "--price",
+        str(meta["price"]),
+        "--images",
+        ",".join(str(p) for p in images),
+        "--format",
+        "json",
     ]
     print(f"[pub] {folder.name} → {meta['title']}")
     out = subprocess.check_output(cmd)

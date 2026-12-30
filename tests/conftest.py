@@ -4,6 +4,7 @@ socket, and browser tabs.
 Tests enter through a command and leave through a network boundary, so the
 implementation in between runs for real. Only these boundaries are fakes.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -112,7 +113,9 @@ class Gateway:
             # This signature formula is independent of the product code. The server
             # checks it, so a wrong segment is rejected.
             h5 = http.cookies.get("_m_h5_tk").split("_")[0]
-            expected = hashlib.md5(f"{h5}&{params['t']}&34839810&{data['data']}".encode()).hexdigest()
+            expected = hashlib.md5(
+                f"{h5}&{params['t']}&34839810&{data['data']}".encode()
+            ).hexdigest()
             assert params["sign"] == expected
         self.calls.append((api, body))
         queue = self.replies[api]
@@ -133,7 +136,9 @@ class Gateway:
 @pytest.fixture
 def gateway(monkeypatch):
     fake = Gateway()
-    monkeypatch.setattr(requests.Session, "post", lambda http, url, **kw: fake.post(http, url, **kw))
+    monkeypatch.setattr(
+        requests.Session, "post", lambda http, url, **kw: fake.post(http, url, **kw)
+    )
     return fake
 
 
@@ -147,7 +152,10 @@ class ImServer:
     def __init__(self):
         self.frames: list[dict] = []
         self.handlers = {
-            "/reg": lambda f: [ok(f), {"lwp": "/s/vulcan", "headers": {"mid": "ready", "sid": "s"}}],
+            "/reg": lambda f: [
+                ok(f),
+                {"lwp": "/s/vulcan", "headers": {"mid": "ready", "sid": "s"}},
+            ],
             # The live server always answers this request with 400, and later
             # traffic is unaffected.
             "/r/SyncStatus/ackDiff": lambda f: [ok(f, code=400)],

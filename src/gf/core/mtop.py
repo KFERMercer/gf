@@ -6,6 +6,7 @@ The `t` parameter carries real milliseconds, `int(time.time() * 1000)`.
 Risk-control keywords raise RiskControlError. Token expiry raises
 AuthRequiredError.
 """
+
 from __future__ import annotations
 
 import json
@@ -140,6 +141,7 @@ def call(
         if not (_auto_refresh and _is_recoverable_auth_error(e)):
             raise
         from gf.core.refresh import is_enabled, refresh_cookies_via_browser
+
         if not is_enabled():
             raise
         logger.info(f"[{api}] 检测到登录态失效，尝试 Playwright 免密登录刷新 cookie…")
@@ -147,9 +149,13 @@ def call(
             raise
         # Retry once after a successful refresh, with recursive refresh disabled
         return call(
-            session, api, data,
-            version=version, spm_cnt=spm_cnt,
-            extra_params=extra_params, headers=headers,
+            session,
+            api,
+            data,
+            version=version,
+            spm_cnt=spm_cnt,
+            extra_params=extra_params,
+            headers=headers,
             _auto_refresh=False,
         )
     return raw
@@ -166,12 +172,15 @@ def _is_recoverable_auth_error(e: AuthRequiredError) -> bool:
       listed here.
     """
     msg = str(e)
-    return any(kw in msg for kw in (
-        "FAIL_SYS_TOKEN_EXOIRED",
-        "FAIL_SYS_TOKEN_EMPTY",
-        "FAIL_SYS_SESSION_EXPIRED",
-        "令牌过期",
-    ))
+    return any(
+        kw in msg
+        for kw in (
+            "FAIL_SYS_TOKEN_EXOIRED",
+            "FAIL_SYS_TOKEN_EMPTY",
+            "FAIL_SYS_SESSION_EXPIRED",
+            "令牌过期",
+        )
+    )
 
 
 def _classify_error(raw: dict[str, Any], api: str) -> None:

@@ -9,6 +9,7 @@ Exit codes follow sysexits.h:
 - 78  CONFIG: SignError
 - 79  NOINPUT: NotFoundError, EmptyResultError, or BlockedError
 """
+
 from __future__ import annotations
 
 
@@ -35,6 +36,7 @@ class RateLimitedError(GoofishError):
 
 class RiskControlError(GoofishError):
     """Risk control triggered by RGV587, punish, FAIL_SYS_USER_VALIDATE, or similar."""
+
     exit_code = 76
 
 
@@ -44,11 +46,13 @@ class NotFoundError(GoofishError):
 
 class EmptyResultError(GoofishError):
     """The query returned no matches."""
+
     exit_code = 79
 
 
 class BlockedError(GoofishError):
     """The request was blocked by a captcha page, security check, or abnormal-access rule."""
+
     exit_code = 79
 
 

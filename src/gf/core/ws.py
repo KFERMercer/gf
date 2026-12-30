@@ -10,6 +10,7 @@ Responsibilities:
 - Send upstream business frames: send_msg, list_user_messages, create_chat
 - Decode push payloads, falling back to msgpack when JSON fails
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -75,9 +76,7 @@ async def connect(session: Session) -> AsyncIterator[ClientConnection]:
         yield ws
 
 
-async def register(
-    ws: ClientConnection, session: Session, token: str
-) -> dict[str, str]:
+async def register(ws: ClientConnection, session: Session, token: str) -> dict[str, str]:
     """Send `/reg` and `/r/SyncStatus/ackDiff`, returning both mids for reply checks.
 
     Returns as soon as the frames are written. The caller's receive loop consumes
@@ -203,9 +202,7 @@ async def wait_ready(
 
         frame_mid = (frame.get("headers") or {}).get("mid")
         if reg_mid and frame_mid == reg_mid and frame.get("code") != 200:
-            raise GoofishError(
-                f"IM 注册失败：/reg 返回 code={frame.get('code')}，未发送"
-            )
+            raise GoofishError(f"IM 注册失败：/reg 返回 code={frame.get('code')}，未发送")
         if ack_diff_mid and frame_mid == ack_diff_mid and frame.get("code") != 200:
             logger.debug("ackDiff rejected with code={} (non-fatal)", frame.get("code"))
 
@@ -234,13 +231,19 @@ async def recv_ack(
             await ws.send(json.dumps(build_ack(frame)))
 
 
-async def send_text(
-    ws: ClientConnection, *, myid: str, cid: str, toid: str, text: str
-) -> str:
+async def send_text(ws: ClientConnection, *, myid: str, cid: str, toid: str, text: str) -> str:
     """Send one text message. Return the mid used to track the reply."""
-    return await _send_custom(ws, myid=myid, cid=cid, toid=toid, ctype=1, payload={
-        "contentType": 1, "text": {"text": text},
-    })
+    return await _send_custom(
+        ws,
+        myid=myid,
+        cid=cid,
+        toid=toid,
+        ctype=1,
+        payload={
+            "contentType": 1,
+            "text": {"text": text},
+        },
+    )
 
 
 async def send_image(
@@ -253,10 +256,17 @@ async def send_image(
     width: int,
     height: int,
 ) -> str:
-    return await _send_custom(ws, myid=myid, cid=cid, toid=toid, ctype=2, payload={
-        "contentType": 2,
-        "image": {"pics": [{"type": 0, "url": url, "width": width, "height": height}]},
-    })
+    return await _send_custom(
+        ws,
+        myid=myid,
+        cid=cid,
+        toid=toid,
+        ctype=2,
+        payload={
+            "contentType": 2,
+            "image": {"pics": [{"type": 0, "url": url, "width": width, "height": height}]},
+        },
+    )
 
 
 async def _send_custom(
@@ -697,7 +707,9 @@ def extract_incoming_text(decoded: dict[str, Any]) -> dict[str, Any] | None:
         # contentType: 1 text, 2 image, 8 conversation activation, 101 custom
         text = ""
         if content_type == 1:
-            text = (content.get("text") or {}).get("text", "") or reminder.get("reminderContent", "")
+            text = (content.get("text") or {}).get("text", "") or reminder.get(
+                "reminderContent", ""
+            )
         elif content_type == 101:
             # custom wrapper: data is base64(payload)
             custom = content.get("custom") or {}

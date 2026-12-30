@@ -16,6 +16,7 @@ If every browser fails, the error lists the manual fallback options.
 GOOFISH_NO_CHROME_BOOTSTRAP=1 only affects automatic Session.load bootstrap in
 other commands, not this command.
 """
+
 from __future__ import annotations
 
 import json
@@ -35,7 +36,9 @@ from gf.core.session import (
 @command(
     namespace="auth",
     name="login",
-    description="导入登录态（默认从本机浏览器 auto-detect；支持 Chrome/Edge/Brave/Safari/Firefox 等）",
+    description=(
+        "导入登录态（默认从本机浏览器 auto-detect；支持 Chrome/Edge/Brave/Safari/Firefox 等）"
+    ),
     strategy=Strategy.PUBLIC,
     columns=["source", "path", "unb", "tracknick", "cookies_count"],
     arguments=["source"],
@@ -51,13 +54,11 @@ def login(
     target = DEFAULT_COOKIE_PATH
 
     if qr:
-
         # QR mode opens its own Playwright browser, so other source options are
         # rejected.
         if source is not None or raw or browser != "auto":
             raise ValueError(
-                "--qr 不能与 <source> / --raw / --browser 同时使用"
-                "（QR 走独立的 Playwright 浏览器）"
+                "--qr 不能与 <source> / --raw / --browser 同时使用（QR 走独立的 Playwright 浏览器）"
             )
 
         # Keep qr_timeout=None so core.qr_login uses its env and default fallback.
@@ -68,12 +69,10 @@ def login(
         source_label = "qr"
     elif source is None:
         if raw:
-
             # --raw requires a cookie string. Fail instead of auto-detecting the
             # browser and silently swallowing --raw.
             raise ValueError(
-                "--raw 需要配合 cookie 字符串使用，如："
-                "gf auth login 'unb=...; _m_h5_tk=...' --raw"
+                "--raw 需要配合 cookie 字符串使用，如：gf auth login 'unb=...; _m_h5_tk=...' --raw"
             )
         records, source_label = _pull_from_browser(browser)
     elif raw:
@@ -87,8 +86,7 @@ def login(
     flat = _records_to_flat(records)
     if "unb" not in flat or "_m_h5_tk" not in flat:
         raise AuthRequiredError(
-            "cookie 缺失关键字段 unb / _m_h5_tk。"
-            "请先在浏览器里登录 https://www.goofish.com 再试。"
+            "cookie 缺失关键字段 unb / _m_h5_tk。请先在浏览器里登录 https://www.goofish.com 再试。"
         )
 
     write_cookies_json(target, records)
@@ -108,6 +106,7 @@ def _pull_from_browser(browser: str) -> tuple[list[CookieRecord], str]:
         available_browsers,
         extract_goofish_cookies,
     )
+
     try:
         used, cookies = extract_goofish_cookies(browser=browser)
         return cookies, f"browser:{used}"

@@ -49,7 +49,10 @@ def publish(
     images_json: str = "[]",
     category_json: str = "",
     location_json: str = "",
-    attr: Annotated[list[str] | None, typer.Option(help="重复 --attr 品牌=雅浚 或 propertyId:valueId；名称用 category-json 解析")] = None,
+    attr: Annotated[
+        list[str] | None,
+        typer.Option(help="重复 --attr 品牌=雅浚 或 propertyId:valueId；名称用 category-json 解析"),
+    ] = None,
     dry_run: bool = False,
 ) -> dict[str, Any]:
 
@@ -84,8 +87,14 @@ def publish(
     if dry_run:
         if labels is None:
             labels = build_labels(attr, include_category=True)
-        return {"dry_run": True, "itemLabelExtList": labels, "images": infos,
-                "image_paths": [str(p) for p in paths], "category": cat, "ok": None}
+        return {
+            "dry_run": True,
+            "itemLabelExtList": labels,
+            "images": infos,
+            "image_paths": [str(p) for p in paths],
+            "category": cat,
+            "ok": None,
+        }
     session = Session.load()
     stage = "upload"
     attempted = False
@@ -100,33 +109,73 @@ def publish(
             loc = loc if loc is not None else get_default_location()
             _category(cat)
             _address(loc)
-            data = _build_publish_data(title=title, desc=desc, image_infos=infos, price=price,
-                                       original_price=original_price, delivery=delivery,
-                                       post_price=post_price, can_self_pickup=can_self_pickup,
-                                       cat_info=cat, location=loc, labels=labels)
+            data = _build_publish_data(
+                title=title,
+                desc=desc,
+                image_infos=infos,
+                price=price,
+                original_price=original_price,
+                delivery=delivery,
+                post_price=post_price,
+                can_self_pickup=can_self_pickup,
+                cat_info=cat,
+                location=loc,
+                labels=labels,
+            )
             stage = "submit"
             with write_operation(session, "item.write"):
                 attempted = True
-                raw = call(session, api="mtop.idle.pc.idleitem.publish", data=data,
-                           version="1.0", spm_cnt="a21ybx.publish.0.0")
+                raw = call(
+                    session,
+                    api="mtop.idle.pc.idleitem.publish",
+                    data=data,
+                    version="1.0",
+                    spm_cnt="a21ybx.publish.0.0",
+                )
             result = raw.get("data") if isinstance(raw, dict) else None
             item_id = result.get("itemId") if isinstance(result, dict) else None
             if item_id is None or not str(item_id).strip():
                 raise ValueError("missing_item_id")
     except (GoofishError, OSError, ValueError, TypeError, AttributeError) as exc:
         unknown = attempted and not isinstance(exc, GoofishError)
-        status = "submission_unknown" if unknown else "submission_rejected" if attempted else "not_submitted"
-        message = "发布结果未知；先核对自己的商品列表，勿自动重复发布" if unknown else str(exc) if isinstance(exc, GoofishError) else "发布准备响应结构或连接失败，未提交商品"
-        progress = {"images": infos, "category": {k: v for k, v in (cat or {}).items() if k != "raw"},
-                    "location": loc, "status": status, "failed_stage": stage,
-                    "requires_readback": unknown}
+        status = (
+            "submission_unknown"
+            if unknown
+            else "submission_rejected"
+            if attempted
+            else "not_submitted"
+        )
+        message = (
+            "发布结果未知；先核对自己的商品列表，勿自动重复发布"
+            if unknown
+            else str(exc)
+            if isinstance(exc, GoofishError)
+            else "发布准备响应结构或连接失败，未提交商品"
+        )
+        progress = {
+            "images": infos,
+            "category": {k: v for k, v in (cat or {}).items() if k != "raw"},
+            "location": loc,
+            "status": status,
+            "failed_stage": stage,
+            "requires_readback": unknown,
+        }
         error = {"error_type": type(exc).__name__, "phase": stage, "submission_status": status}
         if hasattr(exc, "retry_after"):
             error["retry_after"] = exc.retry_after
-        raise PartialResultError(message, progress, error, exit_code=getattr(exc, "exit_code", 1)) from exc
-    return {"item_id": str(item_id), "title": title, "price": price,
-            "cat_name": cat["cat_name"], "ok": True,
-            "status": "accepted", "requires_readback": True, "images": infos}
+        raise PartialResultError(
+            message, progress, error, exit_code=getattr(exc, "exit_code", 1)
+        ) from exc
+    return {
+        "item_id": str(item_id),
+        "title": title,
+        "price": price,
+        "cat_name": cat["cat_name"],
+        "ok": True,
+        "status": "accepted",
+        "requires_readback": True,
+        "images": infos,
+    }
 
 
 def _money(value: float) -> str:
@@ -147,7 +196,9 @@ def _category(value: Any) -> None:
 
     # tb_cat_id may be empty: virtual and service categories have no Taobao
     # category mapping.
-    if not isinstance(value, dict) or any(not value.get(k) for k in ("cat_id", "cat_name", "channel_cat_id")):
+    if not isinstance(value, dict) or any(
+        not value.get(k) for k in ("cat_id", "cat_name", "channel_cat_id")
+    ):
         raise GoofishError("已确认类目必须包含 cat_id/cat_name/channel_cat_id")
 
 
@@ -157,7 +208,15 @@ def _address(value: Any) -> dict:
     selected = value.get("selected")
     if selected is None:
         addresses = value.get("all") or []
-        selected = next((x for x in addresses if isinstance(x, dict) and str(x.get("divisionId", "")) == str(value.get("division_id", ""))), None)
+        selected = next(
+            (
+                x
+                for x in addresses
+                if isinstance(x, dict)
+                and str(x.get("divisionId", "")) == str(value.get("division_id", ""))
+            ),
+            None,
+        )
     if not isinstance(selected, dict) or not selected.get("divisionId"):
         raise GoofishError("未确认发布地址，请提供 location-json")
     return selected
@@ -218,10 +277,12 @@ def _build_publish_data(
 
     first = _address(location)
     item_addr = {
-        "area": first.get("area", ""), "city": first.get("city", ""),
+        "area": first.get("area", ""),
+        "city": first.get("city", ""),
         "divisionId": first.get("divisionId", ""),
         "gps": f"{first.get('longitude', '')},{first.get('latitude', '')}",
-        "poiId": first.get("poiId", ""), "poiName": first.get("poi", ""),
+        "poiId": first.get("poiId", ""),
+        "poiName": first.get("poi", ""),
         "prov": first.get("prov", ""),
     }
 

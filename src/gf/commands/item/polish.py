@@ -34,8 +34,13 @@ def polish(item_id: str, *, dry_run: bool = False) -> dict[str, Any]:
             "message": "dry-run：未发送任何请求；真实执行时检查在售状态",
         }
     session = Session.load()
-    detail_raw = call(session, api="mtop.idle.pc.idleitem.editDetail", data=payload,
-                      version="1.0", spm_cnt="a21ybx.item.0.0")
+    detail_raw = call(
+        session,
+        api="mtop.idle.pc.idleitem.editDetail",
+        data=payload,
+        version="1.0",
+        spm_cnt="a21ybx.item.0.0",
+    )
     detail = detail_raw.get("data")
     status = detail.get("itemStatus") if isinstance(detail, dict) else None
     item_status = str(status).strip() if status is not None else ""

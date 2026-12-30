@@ -38,7 +38,6 @@ def watch() -> dict[str, Any]:
             return
 
         for decoded in extract_push_messages(msg):
-
             # Prefer meta events (read and new_msg notices).
             meta = extract_meta_event(decoded)
             if meta is not None:

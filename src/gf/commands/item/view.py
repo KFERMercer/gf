@@ -73,7 +73,6 @@ async def _run(item_id: str) -> dict[str, Any]:
         async with goofish_page() as page:
             raw = await read_item_page(page, item_id)
     except GoofishError as exc:
-
         # The sandbox keeps the response reader's exception type; the local CLI
         # keeps its existing exit codes.
         ret = (exc.raw or {}).get("ret")

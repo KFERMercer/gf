@@ -1,6 +1,7 @@
 """The sandbox: it touches only its own container, never falls back to the local
 desktop, and keeps login state intact and isolated.
 """
+
 from __future__ import annotations
 
 import json
@@ -43,7 +44,9 @@ class Docker:
         argv = argv[1:]
         if argv[1] == "inspect":
             found = {"container": self.container, "volume": self.volume}.get(argv[0])
-            return SimpleNamespace(returncode=not found, stdout=json.dumps([found]), stderr="No such object")
+            return SimpleNamespace(
+                returncode=not found, stdout=json.dumps([found]), stderr="No such object"
+            )
         self.calls.append(argv)
         if argv[0] == "run":
             host, port, _ = argv[argv.index("-p") + 1].split(":")
@@ -81,11 +84,14 @@ def test_first_start_exposes_the_desktop_only_to_this_machine(docker):
     assert any(cli.VOLUME in option for option in options)
 
 
-@pytest.mark.parametrize(("state", "command", "message"), [
-    ({}, ["run", "auth", "status"], "沙箱未运行"),
-    ({"owned": False}, ["stop"], "不属于 gf"),
-    ({"host": "0.0.0.0", "up": False}, ["start"], "127.0.0.1"),
-])
+@pytest.mark.parametrize(
+    ("state", "command", "message"),
+    [
+        ({}, ["run", "auth", "status"], "沙箱未运行"),
+        ({"owned": False}, ["stop"], "不属于 gf"),
+        ({"host": "0.0.0.0", "up": False}, ["start"], "127.0.0.1"),
+    ],
+)
 def test_unsafe_or_missing_containers_are_left_alone(docker, state, command, message):
     if state:
         docker.running(**state)
@@ -111,7 +117,10 @@ def test_missing_docker_is_reported_instead_of_falling_back(monkeypatch):
 @pytest.mark.parametrize(("valid", "code"), [(True, 0), (False, 77)])
 def test_login_is_confirmed_by_the_platform_and_never_printed(docker, valid, code):
     docker.running()
-    docker.replies = [(0, '{"unb": "private-account"}'), (0, json.dumps({"valid": valid, "nick": "private-nick"}))]
+    docker.replies = [
+        (0, '{"unb": "private-account"}'),
+        (0, json.dumps({"valid": valid, "nick": "private-nick"})),
+    ]
     result = sandbox("login")
     assert result.exit_code == code
     assert "private" not in result.output
@@ -122,7 +131,9 @@ def test_restart_drops_old_tabs_but_keeps_the_login(monkeypatch):
     (default / "Sessions").mkdir(parents=True)
     (default / "Cookies").write_bytes(b"login")
     chromium = SimpleNamespace(executable_path="/chrome")
-    monkeypatch.setattr(runtime, "sync_playwright", lambda: nullcontext(SimpleNamespace(chromium=chromium)))
+    monkeypatch.setattr(
+        runtime, "sync_playwright", lambda: nullcontext(SimpleNamespace(chromium=chromium))
+    )
     launched = []
     monkeypatch.setattr(runtime.os, "execv", lambda path, args: launched.append(args))
     runtime.main()
@@ -135,7 +146,9 @@ def test_restart_drops_old_tabs_but_keeps_the_login(monkeypatch):
 
 def login(user, *extra):
     names = ("unb", "_m_h5_tk", "cookie2", *extra)
-    return [{"name": n, "value": f"{user}-{n}", "domain": ".goofish.com", "path": "/"} for n in names]
+    return [
+        {"name": n, "value": f"{user}-{n}", "domain": ".goofish.com", "path": "/"} for n in names
+    ]
 
 
 @pytest.fixture
@@ -153,7 +166,11 @@ def desktop(home, monkeypatch):
     async def bring_to_front():
         pass
 
-    context = SimpleNamespace(cookies=cookies, add_cookies=add_cookies, pages=[SimpleNamespace(bring_to_front=bring_to_front)])
+    context = SimpleNamespace(
+        cookies=cookies,
+        add_cookies=add_cookies,
+        pages=[SimpleNamespace(bring_to_front=bring_to_front)],
+    )
 
     async def connect(_):
         return SimpleNamespace(contexts=[context])
@@ -192,7 +209,10 @@ async def test_restart_restores_lost_cookies_without_rolling_back_newer_ones(des
     monkeypatch.setattr(sandbox_browser, "_generation", lambda: "second-boot")
     async with sandbox_browser.sandbox_page():
         assert [(c["name"], c["value"]) for c in desktop] == [
-            ("unb", "a-unb"), ("_m_h5_tk", "newer"), ("cookie2", "a-cookie2"), ("session-only", "a-session-only"),
+            ("unb", "a-unb"),
+            ("_m_h5_tk", "newer"),
+            ("cookie2", "a-cookie2"),
+            ("session-only", "a-session-only"),
         ]
 
 
@@ -228,7 +248,11 @@ async def test_sandbox_login_waits_for_proof_of_a_new_login(monkeypatch, instant
         if len(polls) == 4 and signal == "新会话":
             jar[2]["value"] = "new"
         if len(polls) == 4 and signal == "平台确认":
-            page.respond(Response(Request("mtop.taobao.idlemessage.pc.loginuser.get", {}), {"ret": ["SUCCESS::"]}))
+            page.respond(
+                Response(
+                    Request("mtop.taobao.idlemessage.pc.loginuser.get", {}), {"ret": ["SUCCESS::"]}
+                )
+            )
         return [dict(cookie) for cookie in jar]
 
     page = Tab(context=SimpleNamespace(cookies=cookies))
@@ -253,8 +277,15 @@ async def test_manual_verification_keeps_the_page_the_user_is_on(monkeypatch):
     page.url = "https://www.goofish.com/item?id=123"
     monkeypatch.setattr(interactive, "goofish_page", showing(page))
     # Once the user passes verification, the page receives the success response.
-    monkeypatch.setattr("builtins.print", lambda *_, **__: page.respond(
-        Response(request, {"ret": ["SUCCESS::"], "data": {"itemDO": {"itemId": "123"}}})
-    ) if page.listeners["response"] else None)
+    monkeypatch.setattr(
+        "builtins.print",
+        lambda *_, **__: (
+            page.respond(
+                Response(request, {"ret": ["SUCCESS::"], "data": {"itemDO": {"itemId": "123"}}})
+            )
+            if page.listeners["response"]
+            else None
+        ),
+    )
     await interactive.verify_item("123", 1)
     assert page.url == "https://www.goofish.com/item?id=123"

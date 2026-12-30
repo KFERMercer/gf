@@ -3,6 +3,7 @@
 A stable lock file wraps each read-check-write transaction. Writes go to a temporary
 file and replace the target atomically.
 """
+
 from __future__ import annotations
 
 import json

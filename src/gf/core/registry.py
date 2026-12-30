@@ -1,4 +1,5 @@
 """Command registry that drives the CLI tree."""
+
 from __future__ import annotations
 
 import importlib

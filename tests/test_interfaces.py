@@ -1,4 +1,5 @@
 """The output and error contract, checked through the public rendering entry point."""
+
 from __future__ import annotations
 
 import json
@@ -28,18 +29,26 @@ def test_table_prints_seller_text_literally(printed, text):
 
 
 def test_markdown_cells_survive_pipes_and_line_breaks(printed):
-    assert printed([{"款式|颜色": "镜头 | 近新\r\n可试机\r带盒\n无票"}, {"款式|颜色": r"A\|B"}], Format.MD).splitlines() == [
-        r"| 款式\|颜色 |", "| --- |", r"| 镜头 \| 近新<br>可试机<br>带盒<br>无票 |", r"| A\\\|B |",
+    assert printed(
+        [{"款式|颜色": "镜头 | 近新\r\n可试机\r带盒\n无票"}, {"款式|颜色": r"A\|B"}], Format.MD
+    ).splitlines() == [
+        r"| 款式\|颜色 |",
+        "| --- |",
+        r"| 镜头 \| 近新<br>可试机<br>带盒<br>无票 |",
+        r"| A\\\|B |",
     ]
 
 
-@pytest.mark.parametrize(("data", "columns", "rows"), [
-    ({"items": [{"id": "a"}, {"id": "b"}], "total": 2}, ["id"], ["a", "b"]),
-    ({"orders": [{"id": "a"}], "id_count": 1}, ["id"], ["a"]),
-    ({"sessions": [{"id": "a"}], "has_more": False}, None, ["a"]),
-    ([{"id": "a"}, {"id": "b"}], None, ["a", "b"]),
-    ({"id": "a", "all": [{"id": "x"}, {"id": "y"}]}, ["id"], ["a"]),
-])
+@pytest.mark.parametrize(
+    ("data", "columns", "rows"),
+    [
+        ({"items": [{"id": "a"}, {"id": "b"}], "total": 2}, ["id"], ["a", "b"]),
+        ({"orders": [{"id": "a"}], "id_count": 1}, ["id"], ["a"]),
+        ({"sessions": [{"id": "a"}], "has_more": False}, None, ["a"]),
+        ([{"id": "a"}, {"id": "b"}], None, ["a", "b"]),
+        ({"id": "a", "all": [{"id": "x"}, {"id": "y"}]}, ["id"], ["a"]),
+    ],
+)
 def test_lists_print_one_row_per_record(printed, data, columns, rows):
     assert printed(data, Format.CSV, columns).split() == ["id", *rows]
 

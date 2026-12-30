@@ -18,6 +18,7 @@ partial data with a non-success status.
 Fields: item_id, rank, title, price, original_price, condition, brand, location,
 badge, url, extra.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -80,6 +81,7 @@ def _item_id_from_url(url: str) -> str:
 
 def _build_search_url(query: str) -> str:
     from urllib.parse import quote
+
     return f"https://www.goofish.com/search?q={quote(query)}"
 
 
@@ -135,15 +137,21 @@ _EXTRACT_JS = r"""
       const priceWrap = card.querySelector(sel.priceWrap);
       const priceNumber = clean(priceWrap?.querySelector(sel.priceNum)?.textContent || '');
       const priceDecimal = clean(priceWrap?.querySelector(sel.priceDec)?.textContent || '');
-      const location = clean(card.querySelector(sel.sellerWrap)?.querySelector(sel.sellerText)?.textContent || '');
+      const location = clean(
+        card.querySelector(sel.sellerWrap)?.querySelector(sel.sellerText)?.textContent || ''
+      );
       const originalPriceNode = card.querySelector(sel.priceDesc);
       const badgeNode = card.querySelector(sel.badge);
+      const originalPriceText = clean(originalPriceNode?.textContent);
+      const originalPrice = /^([¥￥]\s*)?\d+(\.\d{1,2})?$/.test(originalPriceText)
+        ? originalPriceText
+        : null;
 
       return {
         title,
         url: href,
         price: clean('¥' + priceNumber + priceDecimal).replace(/^¥\s*$/, ''),
-        original_price: /^([¥￥]\s*)?\d+(\.\d{1,2})?$/.test(clean(originalPriceNode?.textContent)) ? clean(originalPriceNode?.textContent) : null,
+        original_price: originalPrice,
         condition: null,
         brand: null,
         attributes: attrs,
@@ -251,8 +259,16 @@ class _SearchPage:
             if ret and "SUCCESS" not in ret:
                 auth = any(t in ret for t in ("SESSION_EXPIRED", "TOKEN_EXOIRED", "TOKEN_EMPTY"))
                 blocked = any(t in ret for t in ("RGV587", "USER_VALIDATE", "ILLEGAL_ACCESS"))
-                payload = {"items": [], "requiresAuth": auth, "blocked": blocked,
-                           "response_error": "authentication_required" if auth else "blocked" if blocked else "search_response_rejected"}
+                payload = {
+                    "items": [],
+                    "requiresAuth": auth,
+                    "blocked": blocked,
+                    "response_error": "authentication_required"
+                    if auth
+                    else "blocked"
+                    if blocked
+                    else "search_response_rejected",
+                }
             elif not isinstance(raw.get("data"), dict) or "resultList" not in raw["data"]:
                 payload = {"items": [], "schema_unknown": True}
             else:
@@ -267,12 +283,19 @@ class _SearchPage:
         try:
             await asyncio.wait_for(self.ready.wait(), timeout=8)
         except TimeoutError:
-            return {"items": [], "schema_unknown": True, "response_error": "search_response_timeout"}
+            return {
+                "items": [],
+                "schema_unknown": True,
+                "response_error": "search_response_timeout",
+            }
         dom = await self.page.evaluate(_EXTRACT_JS, MAX_LIMIT)
         if not isinstance(dom, dict) or self.payload is None:
             return {"items": [], "schema_unknown": True}
-        return {**dom, **self.payload,
-                "recommendations_present": bool(self.payload.get("empty") and dom.get("items"))}
+        return {
+            **dom,
+            **self.payload,
+            "recommendations_present": bool(self.payload.get("empty") and dom.get("items")),
+        }
 
     def __getattr__(self, name: str):
         return getattr(self.page, name)
@@ -301,7 +324,11 @@ def _raise_for_failed_page(payload: dict[str, Any]) -> None:
     items = payload.get("items") or []
     if payload.get("schema_unknown"):
         raise GoofishError("未观察到可确认的搜索响应结构，不能把推荐卡片当搜索命中")
-    if payload.get("response_error") and not payload.get("requiresAuth") and not payload.get("blocked"):
+    if (
+        payload.get("response_error")
+        and not payload.get("requiresAuth")
+        and not payload.get("blocked")
+    ):
         raise GoofishError("搜索服务拒绝请求")
 
     # The requiresAuth regex also matches text in the page footer. Treat auth as
@@ -313,8 +340,7 @@ def _raise_for_failed_page(payload: dict[str, Any]) -> None:
     if not items and not payload.get("empty"):
         preview = (payload.get("bodyPreview") or "")[:200]
         raise GoofishError(
-            f"未在搜索页上解析到任何卡片，可能 DOM 结构已变。"
-            f"页面文案预览：{preview!r}"
+            f"未在搜索页上解析到任何卡片，可能 DOM 结构已变。页面文案预览：{preview!r}"
         )
 
 
@@ -340,10 +366,17 @@ async def _walk_pages(
     makes the page-change wait report success early, which stops pagination
     prematurely.
     """
+
     def failure(kind: str, phase: str, exception_type: str = "") -> None:
         if failures is not None:
-            failures.append({"error_type": kind, "phase": phase,
-                             "target_page": fetched_pages + 1, "exception_type": exception_type})
+            failures.append(
+                {
+                    "error_type": kind,
+                    "phase": phase,
+                    "target_page": fetched_pages + 1,
+                    "exception_type": exception_type,
+                }
+            )
 
     anchor_id = _first_card_id(items) or ""
     total_pages: int | None = None
@@ -384,9 +417,29 @@ async def _walk_pages(
         if not isinstance(nxt, dict):
             failure("schema_changed", "extract")
             return fetched_pages, total_pages, "error"
-        if nxt.get("requiresAuth") or nxt.get("blocked") or nxt.get("schema_unknown") or nxt.get("response_error"):
-            failure("authentication_required" if nxt.get("requiresAuth") else "blocked" if nxt.get("blocked") else nxt.get("response_error") or "schema_changed", "extract")
-            return fetched_pages, total_pages, "blocked" if nxt.get("blocked") else "auth_required" if nxt.get("requiresAuth") else "error"
+        if (
+            nxt.get("requiresAuth")
+            or nxt.get("blocked")
+            or nxt.get("schema_unknown")
+            or nxt.get("response_error")
+        ):
+            failure(
+                "authentication_required"
+                if nxt.get("requiresAuth")
+                else "blocked"
+                if nxt.get("blocked")
+                else nxt.get("response_error") or "schema_changed",
+                "extract",
+            )
+            return (
+                fetched_pages,
+                total_pages,
+                "blocked"
+                if nxt.get("blocked")
+                else "auth_required"
+                if nxt.get("requiresAuth")
+                else "error",
+            )
 
         # The anchor is the first card of the unfiltered payload (the DOM's actual
         # first card on this page). fresh is deduplicated: if this page's first card
@@ -399,9 +452,7 @@ async def _walk_pages(
         # detail). Cards without a numeric id (such as ?id=abc) would be appended on
         # every page because seen only records non-empty ids; skip them.
         nxt_items = [it for it in nxt_items if _item_id_from_url(it.get("url", ""))]
-        fresh = [
-            it for it in nxt_items if _item_id_from_url(it.get("url", "")) not in seen
-        ]
+        fresh = [it for it in nxt_items if _item_id_from_url(it.get("url", "")) not in seen]
         if not fresh:
             if not nxt_items and nxt.get("blocked"):
                 return fetched_pages, total_pages, "blocked"
@@ -481,7 +532,6 @@ async def _run(query: str, limit: int, pages: int) -> dict[str, Any]:
                 pag = await page.evaluate(_PAGINATION_JS)
                 total_pages = pag.get("totalPages")
             except Exception:  # noqa: BLE001
-
                 # A final read failure does not affect partial results.
                 total_pages = None
 
@@ -504,7 +554,13 @@ async def _run(query: str, limit: int, pages: int) -> dict[str, Any]:
     }
     if failures:
         error = failures[0]
-        code = 77 if error["error_type"] == "authentication_required" else 76 if error["error_type"] == "blocked" else 1
+        code = (
+            77
+            if error["error_type"] == "authentication_required"
+            else 76
+            if error["error_type"] == "blocked"
+            else 1
+        )
         raise PartialResultError("搜索未完成，已保留部分结果", result, error, exit_code=code)
     return result
 

@@ -41,7 +41,9 @@ def _parse_session(item: dict[str, Any], myid: str = "") -> dict[str, Any]:
         "last_msg": summary.get("summary", ""),
         "ts": timestamp(summary.get("ts")),
         "session_type": normalize_session_type(session.get("sessionType")),
-        "item_id": str(extensions.get("itemId") or session.get("itemId") or item.get("itemId") or ""),
+        "item_id": str(
+            extensions.get("itemId") or session.get("itemId") or item.get("itemId") or ""
+        ),
         "owner_user_id": normalize_id(extensions.get("ownerUserId") or session.get("ownerUserId")),
         "ext_user_id": normalize_id(extensions.get("extUserId") or session.get("extUserId")),
         "role": "unknown",  # Session ownership is not item ownership.
@@ -172,7 +174,9 @@ async def _snapshot(
                 else:
                     records[cid]["source"] = "baseline+watch"
                     if records[cid]["session_type"] == 0:
-                        records[cid]["session_type"] = normalize_session_type(item.get("session_type"))
+                        records[cid]["session_type"] = normalize_session_type(
+                            item.get("session_type")
+                        )
                     for key in ("owner_user_id", "ext_user_id", "participant_user_ids"):
                         if item.get(key):
                             records[cid][key] = item[key]
@@ -189,7 +193,11 @@ async def _snapshot(
             row["metadata_status"] = "system"
     cids.sort(key=lambda cid: "watch" not in records[cid]["source"])
     if fast:
-        return sorted(records.values(), key=lambda r: (r["ts"] or 0, r["session_id"]), reverse=True), discovered, errors
+        return (
+            sorted(records.values(), key=lambda r: (r["ts"] or 0, r["session_id"]), reverse=True),
+            discovered,
+            errors,
+        )
     histories, failures = await recent_messages(session, cids, timeout=timeout)
     for cid in cids:
         if cid in failures:
@@ -218,8 +226,11 @@ async def _snapshot(
     ],
 )
 def list_chats(
-    fetch_num: int = 50, watch_secs: float | None = None, timeout: float = 30.0,
-    fast: bool = False, exclude_system: bool = False
+    fetch_num: int = 50,
+    watch_secs: float | None = None,
+    timeout: float = 30.0,
+    fast: bool = False,
+    exclude_system: bool = False,
 ) -> dict[str, Any]:
     if (
         fetch_num < 1
@@ -259,7 +270,8 @@ def list_chats(
         "ws_enabled": watch_secs != 0,
         "enumeration_complete": False,
         "enumeration_note": "HTTP 与短时 WS 是有界会话发现，不能保证覆盖所有历史会话",
-        "metadata_complete": not fast and not errors
+        "metadata_complete": not fast
+        and not errors
         and all(r["metadata_status"] not in ("pending", "partial", "stale") for r in rows),
         "metadata_scope": "personal_and_unclassified",
         "metadata_errors": errors,

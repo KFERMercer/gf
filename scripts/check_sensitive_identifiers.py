@@ -45,7 +45,9 @@ def scan_text(text: str) -> list[tuple[int, str]]:
 
 def repository_files(repository: Path) -> list[Path]:
     output = subprocess.check_output(
-        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=repository, text=False
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=repository,
+        text=False,
     )
     paths = [repository / path.decode() for path in output.rstrip(b"\0").split(b"\0") if path]
     # Files deleted locally but not committed yet are still in the index.

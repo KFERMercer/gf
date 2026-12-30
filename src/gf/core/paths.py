@@ -3,6 +3,7 @@
 Linux uses the XDG base directories, macOS uses `~/Library`, and Windows uses
 `%LOCALAPPDATA%`. `appauthor=False` avoids an extra vendor directory level on Windows.
 """
+
 from __future__ import annotations
 
 from pathlib import Path

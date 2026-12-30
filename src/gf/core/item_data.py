@@ -2,6 +2,7 @@
 
 Tracking fields and the default-price flag are not item data.
 """
+
 from __future__ import annotations
 
 from typing import Any
@@ -78,9 +79,7 @@ def normalize_item(
         amount = None
 
     zhima = seller.get("zhimaLevelInfo") if isinstance(seller, dict) else None
-    seller_credit = (
-        _opt_str(zhima.get("levelName")) if isinstance(zhima, dict) else None
-    )
+    seller_credit = _opt_str(zhima.get("levelName")) if isinstance(zhima, dict) else None
     images = item.get("imageInfos")
     pic_count = len(images) if isinstance(images, list) else None
 

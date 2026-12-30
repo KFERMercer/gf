@@ -67,11 +67,7 @@ def summarize_message(payload: Any) -> tuple[str, str, list[str]]:
     if ctype == 2 or isinstance(payload.get("image"), dict):
         img = payload.get("image") or {}
         pics = img.get("pics") if isinstance(img, dict) else None
-        urls = [
-            str(p["url"])
-            for p in (pics or [])
-            if isinstance(p, dict) and p.get("url")
-        ]
+        urls = [str(p["url"]) for p in (pics or []) if isinstance(p, dict) and p.get("url")]
         label = "[图片]" if len(urls) <= 1 else f"[图片×{len(urls)}]"
         return "image", label, urls
     dx_card = payload.get("dxCard")

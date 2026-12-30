@@ -1,6 +1,7 @@
 """Login state: encrypted storage, concurrent writes, refresh merging, and
 classification and recovery of gateway errors.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -62,11 +63,14 @@ def test_every_login_source_is_stored_encrypted_with_native_attributes(home, tmp
     assert {r["name"]: r["value"] for r in on_disk(path)} == {"unb": "u2", "_m_h5_tk": "a=b_1"}
 
 
-@pytest.mark.parametrize("args", [
-    ["--raw"],                       # A missing value must not silently fall back to the browser.
-    ["--qr", "--browser", "edge"],
-    ["tracknick=only", "--raw"],     # Incomplete login state.
-])
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--raw"],  # A missing value must not silently fall back to the browser.
+        ["--qr", "--browser", "edge"],
+        ["tracknick=only", "--raw"],  # Incomplete login state.
+    ],
+)
 def test_unusable_login_input_keeps_the_existing_login(account, home, args):
     before = (home / "cookies.json").read_bytes()
     assert run("auth", "login", *args).exit_code != 0
@@ -116,7 +120,9 @@ def test_interrupted_write_keeps_the_previous_login(account, home, monkeypatch):
     with pytest.raises(OSError):
         write_cookies_json(path, {"unb": "second"})
     assert path.read_bytes() == before
-    assert not [p for p in home.iterdir() if p.name.startswith("cookies.json.") and p.suffix != ".lock"]
+    assert not [
+        p for p in home.iterdir() if p.name.startswith("cookies.json.") and p.suffix != ".lock"
+    ]
 
 
 def test_login_from_another_machine_is_not_treated_as_valid(account, home, monkeypatch):
@@ -144,20 +150,23 @@ def test_im_token_is_reused_only_for_the_same_account_and_device(account, gatewa
 # ---------- Gateway error classification ----------
 
 
-@pytest.mark.parametrize(("reply", "error"), [
-    ("RGV587_ERROR::SM", RiskControlError),
-    ("FAIL_SYS_USER_VALIDATE::x", RiskControlError),
-    ((419, {"ret": ["RGV587_ERROR::SM"]}), RiskControlError),
-    ("FAIL_SYS_SESSION_EXPIRED::x", AuthRequiredError),
-    ("FAIL_SYS_ILLEGAL_ACCESS::x", AuthRequiredError),
-    ("FAIL_SYS_ILLEGAL_REQUEST::x", SignError),
-    ("FAIL_BIZ_ITEM_NOT_FOUND::x", NotFoundError),
-    ("FAIL_BIZ::NOT SUCCESS", GoofishError),
-    ((502, {}), GoofishError),
-    ((200, {"data": {}}), GoofishError),
-    ((200, {"ret": "SUCCESS::不是列表"}), GoofishError),
-    ((200, ["not", "an", "object"]), GoofishError),
-])
+@pytest.mark.parametrize(
+    ("reply", "error"),
+    [
+        ("RGV587_ERROR::SM", RiskControlError),
+        ("FAIL_SYS_USER_VALIDATE::x", RiskControlError),
+        ((419, {"ret": ["RGV587_ERROR::SM"]}), RiskControlError),
+        ("FAIL_SYS_SESSION_EXPIRED::x", AuthRequiredError),
+        ("FAIL_SYS_ILLEGAL_ACCESS::x", AuthRequiredError),
+        ("FAIL_SYS_ILLEGAL_REQUEST::x", SignError),
+        ("FAIL_BIZ_ITEM_NOT_FOUND::x", NotFoundError),
+        ("FAIL_BIZ::NOT SUCCESS", GoofishError),
+        ((502, {}), GoofishError),
+        ((200, {"data": {}}), GoofishError),
+        ((200, {"ret": "SUCCESS::不是列表"}), GoofishError),
+        ((200, ["not", "an", "object"]), GoofishError),
+    ],
+)
 def test_gateway_failures_keep_their_meaning(account, gateway, reply, error):
     gateway.on("api", reply)
     with pytest.raises(GoofishError) as caught:
@@ -166,7 +175,9 @@ def test_gateway_failures_keep_their_meaning(account, gateway, reply, error):
 
 
 def test_status_reports_an_expired_login_instead_of_crashing(account, gateway):
-    gateway.on("mtop.taobao.idlemessage.pc.loginuser.get", {"nick": "n"}, "FAIL_SYS_SESSION_EXPIRED::x")
+    gateway.on(
+        "mtop.taobao.idlemessage.pc.loginuser.get", {"nick": "n"}, "FAIL_SYS_SESSION_EXPIRED::x"
+    )
     assert status()["valid"] is True
     assert status()["valid"] is False
 
@@ -184,7 +195,9 @@ def browser_login(monkeypatch):
             if isinstance(result, Exception):
                 raise result
             return result() if callable(result) else result
+
         monkeypatch.setattr(refresh, "_refresh_async", visit)
+
     return install
 
 
@@ -192,7 +205,9 @@ FRESH = [{**r, "value": f"new_{r['value']}" if r["name"] != "unb" else "u1"} for
 
 
 @pytest.mark.parametrize("code", ["FAIL_SYS_SESSION_EXPIRED::x", "FAIL_SYS_TOKEN_EXOIRED::x"])
-def test_expired_login_is_refreshed_once_and_the_request_retried(home, gateway, browser_login, code):
+def test_expired_login_is_refreshed_once_and_the_request_retried(
+    home, gateway, browser_login, code
+):
     keep = {"name": "keep", "value": "1", "domain": ".goofish.com", "path": "/"}
     write_cookies_json(home / "cookies.json", [*LOGIN, keep])
     gateway.on("api", code, {"done": 1})
@@ -201,15 +216,21 @@ def test_expired_login_is_refreshed_once_and_the_request_retried(home, gateway, 
     # or duplicate cookie fails here.
     assert call(Session.load(), "api", {})["data"] == {"done": 1}
     assert {(r["name"], r["value"]) for r in on_disk(home / "cookies.json")} == {
-        (r["name"], r["value"]) for r in [*FRESH, keep]}
+        (r["name"], r["value"]) for r in [*FRESH, keep]
+    }
 
 
-@pytest.mark.parametrize("result", [
-    [r for r in FRESH if r["name"] != "cookie2"],   # A missing session cookie means no login.
-    [],
-    RuntimeError("chrome not installed"),
-])
-def test_failed_refresh_reports_the_original_error_and_keeps_the_login(account, home, gateway, browser_login, result):
+@pytest.mark.parametrize(
+    "result",
+    [
+        [r for r in FRESH if r["name"] != "cookie2"],  # A missing session cookie means no login.
+        [],
+        RuntimeError("chrome not installed"),
+    ],
+)
+def test_failed_refresh_reports_the_original_error_and_keeps_the_login(
+    account, home, gateway, browser_login, result
+):
     before = (home / "cookies.json").read_bytes()
     gateway.on("api", "FAIL_SYS_SESSION_EXPIRED::original")
     browser_login(result)

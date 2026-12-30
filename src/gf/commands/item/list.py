@@ -1,4 +1,5 @@
 """List the current account's items via mtop.idle.web.xyh.item.list v1.0."""
+
 from __future__ import annotations
 
 from typing import Any

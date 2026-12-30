@@ -3,6 +3,7 @@
 The read, check, and write steps run under one lock. Failed write attempts do not
 refund their budget.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -38,9 +39,16 @@ def check(bucket: str, *, account: str = "") -> None:
     with locked_state(path) as state:
         now = time.time()
         for name, values in state.items():
-            if not isinstance(name, str) or not isinstance(values, list) or any(
-                isinstance(value, bool) or not isinstance(value, (float, int))
-                or not math.isfinite(value) or value < 0 for value in values
+            if (
+                not isinstance(name, str)
+                or not isinstance(values, list)
+                or any(
+                    isinstance(value, bool)
+                    or not isinstance(value, (float, int))
+                    or not math.isfinite(value)
+                    or value < 0
+                    for value in values
+                )
             ):
                 raise GoofishError("限流状态格式无效；未清空预算，未发起写请求")
         hits = [t for t in state.get(key, []) if now - t < window]
@@ -50,7 +58,9 @@ def check(bucket: str, *, account: str = "") -> None:
         active = sorted(hits + legacy)
         if len(active) >= rpm:
             wait = max(0, window - (now - active[0]))
-            error = RateLimitedError(f"限流：bucket={bucket} 每 {window:.0f}s 上限 {rpm}，再等 {wait:.1f}s")
+            error = RateLimitedError(
+                f"限流：bucket={bucket} 每 {window:.0f}s 上限 {rpm}，再等 {wait:.1f}s"
+            )
             error.retry_after = wait
             raise error
         state[key] = hits + [now]

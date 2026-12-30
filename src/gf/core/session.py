@@ -9,6 +9,7 @@ Login state resolves in this order:
 
 Set `GOOFISH_NO_CHROME_BOOTSTRAP=1` to disable browser auto-detection, for CI.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -37,9 +38,13 @@ def resolve_cookie_path(cookie_path: Path | str | None = None) -> Path:
     `Session.load()` and the auto-refresh write-back must share this resolution, so a read
     and a write never target different files.
     """
-    return Path(os.path.expanduser(
-        cookie_path or os.environ.get("GOOFISH_COOKIES_PATH") or DEFAULT_COOKIE_PATH
-    ))
+    return Path(
+        os.path.expanduser(
+            cookie_path or os.environ.get("GOOFISH_COOKIES_PATH") or DEFAULT_COOKIE_PATH
+        )
+    )
+
+
 DEVICE_CACHE_PATH = paths.config_dir() / "device.json"
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -69,11 +74,7 @@ def _coerce_records(cookies: dict[str, str] | list[CookieRecord]) -> list[Cookie
             for r in cookies
             if r.get("value")
         ]
-    return [
-        {"name": k, "value": v, "domain": "", "path": ""}
-        for k, v in cookies.items()
-        if v
-    ]
+    return [{"name": k, "value": v, "domain": "", "path": ""} for k, v in cookies.items() if v]
 
 
 @dataclass
@@ -191,6 +192,7 @@ def _load_or_bootstrap_cookies_with_digest(path: Path) -> tuple[list[CookieRecor
 def _bootstrap_from_browser() -> tuple[str, list[CookieRecord]]:
     """Isolated so tests can patch it."""
     from gf.core.browser_cookie import extract_goofish_cookies
+
     return extract_goofish_cookies(browser="auto")
 
 
@@ -235,7 +237,8 @@ def _replace_cookies(path: Path, cookies, expected_digest: str | None = None) ->
                 if path.exists():
                     return False
             elif expected_digest is not None and (
-                not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != expected_digest
+                not path.exists()
+                or hashlib.sha256(path.read_bytes()).hexdigest() != expected_digest
             ):
                 return False
             atomic_write_bytes(path, encrypt_cookies(records))

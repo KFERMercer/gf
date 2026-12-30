@@ -52,17 +52,19 @@ def send(
 ) -> dict[str, Any]:
     session = Session.load()
     with write_operation(session, "message.write"):
-        return asyncio.run(_send(
-            session,
-            cid=cid,
-            toid=toid,
-            text=text,
-            kind=kind,
-            image_url=image_url,
-            image_width=image_width,
-            image_height=image_height,
-            item_id=item_id,
-        ))
+        return asyncio.run(
+            _send(
+                session,
+                cid=cid,
+                toid=toid,
+                text=text,
+                kind=kind,
+                image_url=image_url,
+                image_width=image_width,
+                image_height=image_height,
+                item_id=item_id,
+            )
+        )
 
 
 async def _send(
@@ -82,40 +84,29 @@ async def _send(
         handshake_mids = await register(ws, session, token)
         hb = asyncio.create_task(heartbeat_loop(ws))
         try:
-
             # `/r/` requests must wait for `/s/vulcan`; otherwise the server returns
             # code 400. wait_ready also checks the handshake reply.
             if not await wait_ready(ws, mids=handshake_mids):
                 raise GoofishError("IM 连接未就绪（等待 /s/vulcan 超时），未发送")
 
             if item_id:
-                create_mid = await create_chat(
-                    ws, myid=session.unb, toid=toid, item_id=item_id
-                )
+                create_mid = await create_chat(ws, myid=session.unb, toid=toid, item_id=item_id)
                 create_ack = await recv_ack(ws, create_mid)
                 create_code = (create_ack or {}).get("code")
                 if create_code != 200:
-                    detail = (
-                        "无回包（超时）"
-                        if create_ack is None
-                        else f"code={create_code}"
-                    )
+                    detail = "无回包（超时）" if create_ack is None else f"code={create_code}"
                     raise GoofishError(f"创建会话失败：{detail}，未发送")
                 created_cid = cid_from_create_ack(create_ack)
                 if not created_cid:
                     raise GoofishError("创建会话失败：回包里没有 cid，未发送")
                 cid = created_cid
             elif cid in ("", "0"):
-                raise GoofishError(
-                    "未知会话 cid；新会话请传 --item-id 先创建单聊"
-                )
+                raise GoofishError("未知会话 cid；新会话请传 --item-id 先创建单聊")
 
             if kind == "text":
                 if not text:
                     raise ValueError("kind=text 需要 --text")
-                mid = await send_text(
-                    ws, myid=session.unb, cid=cid, toid=toid, text=text
-                )
+                mid = await send_text(ws, myid=session.unb, cid=cid, toid=toid, text=text)
             elif kind == "image":
                 if not (image_url and image_width and image_height):
                     raise ValueError("kind=image 需要 --image-url/--image-width/--image-height")

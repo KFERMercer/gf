@@ -2,6 +2,7 @@
 
 Legacy shared break state expires on its own. A manual reset changes only local state.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -27,7 +28,9 @@ def _path() -> Path:
 
 def _break_seconds() -> int:
     try:
-        return max(60, int(os.environ.get("GOOFISH_CIRCUIT_BREAK_MINUTES", DEFAULT_BREAK_MINUTES)) * 60)
+        return max(
+            60, int(os.environ.get("GOOFISH_CIRCUIT_BREAK_MINUTES", DEFAULT_BREAK_MINUTES)) * 60
+        )
     except ValueError:
         return DEFAULT_BREAK_MINUTES * 60
 
@@ -41,7 +44,11 @@ def _validate(state: dict) -> None:
     if not isinstance(values, dict) or any(not isinstance(key, str) for key in values):
         raise GoofishError("熔断状态格式无效，未清空状态")
     for value in [state.get("until", 0), *values.values()]:
-        if isinstance(value, bool) or not isinstance(value, (float, int)) or not math.isfinite(value):
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (float, int))
+            or not math.isfinite(value)
+        ):
             raise GoofishError("熔断时间格式无效，未发起写请求")
 
 
@@ -51,7 +58,9 @@ def check(*, account: str = "") -> None:
         until = max(state.get("until", 0), state.get("accounts", {}).get(_key(account), 0))
         if until and time.time() < until:
             remain = max(1, int(until - time.time()))
-            raise RiskControlError(f"风控熔断中，剩余 {remain}s。等待冷却或由操作者检查后使用 auth reset-guard。")
+            raise RiskControlError(
+                f"风控熔断中，剩余 {remain}s。等待冷却或由操作者检查后使用 auth reset-guard。"
+            )
 
 
 def trip(reason: str = "", *, account: str = "") -> None:

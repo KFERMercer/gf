@@ -19,9 +19,7 @@ import typer
 
 import gf
 
-app = typer.Typer(
-    help="独立 Docker 桌面：登录和 CLI 均不占用本机桌面。", no_args_is_help=True
-)
+app = typer.Typer(help="独立 Docker 桌面：登录和 CLI 均不占用本机桌面。", no_args_is_help=True)
 CONTAINER = "goofish-sandbox"
 VOLUME = "goofish-sandbox-state"
 OWNER = "io.goofish-cli.desktop-sandbox"
@@ -306,7 +304,14 @@ def browse(
     info = _require_running()
     typer.echo(f"请打开 {_viewer(info)} 完成平台验证。", err=True)
     result = _docker(
-        "exec", CONTAINER, "python", "-m", "gf.sandbox.interactive",
-        item_id, "--timeout", str(timeout), check=False,
+        "exec",
+        CONTAINER,
+        "python",
+        "-m",
+        "gf.sandbox.interactive",
+        item_id,
+        "--timeout",
+        str(timeout),
+        check=False,
     )
     raise typer.Exit(result.returncode)

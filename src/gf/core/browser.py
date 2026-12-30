@@ -30,6 +30,7 @@ default local mode.
 Synchronous callers drive the async context here with `asyncio.run(...)`, the same
 pattern as the `--watch-secs` path of list_chats.
 """
+
 from __future__ import annotations
 
 import os
@@ -92,7 +93,10 @@ def browser_launch_options() -> dict[str, Any]:
                 hint=_BROWSER_HELP,
             )
         if "GOOFISH_CHROME_CHANNEL" in os.environ:
-            logger.warning("同时设置了 GOOFISH_CHROME_PATH 与 GOOFISH_CHROME_CHANNEL，以 GOOFISH_CHROME_PATH 为准")
+            logger.warning(
+                "同时设置了 GOOFISH_CHROME_PATH 与 GOOFISH_CHROME_CHANNEL，"
+                "以 GOOFISH_CHROME_PATH 为准"
+            )
         return {"executable_path": str(resolved)}
     channel = os.environ.get("GOOFISH_CHROME_CHANNEL", _DEFAULT_CHANNEL).strip()
     return {"channel": channel} if channel else {}
@@ -122,7 +126,12 @@ def _browser_missing_hint(exc: Exception) -> str | None:
 
 
 def _display_executable(headless: bool) -> str | None:
-    if headless or sys.platform != "linux" or os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
+    if (
+        headless
+        or sys.platform != "linux"
+        or os.environ.get("DISPLAY")
+        or os.environ.get("WAYLAND_DISPLAY")
+    ):
         return None
     executable = shutil.which("Xvfb")
     if not executable:
@@ -144,8 +153,19 @@ def browser_display(headless: bool):
         try:
             read_fd, write_fd = os.pipe()
             process = subprocess.Popen(
-                [executable, "-displayfd", str(write_fd), "-screen", "0", "1280x960x24", "-nolisten", "tcp"],
-                pass_fds=(write_fd,), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                [
+                    executable,
+                    "-displayfd",
+                    str(write_fd),
+                    "-screen",
+                    "0",
+                    "1280x960x24",
+                    "-nolisten",
+                    "tcp",
+                ],
+                pass_fds=(write_fd,),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
             )
             os.close(write_fd)
             write_fd = None
@@ -183,6 +203,7 @@ def _cookies_to_playwright(cookies) -> list[dict[str, Any]]:
     the record is injected instead of a hardcoded '/'.
     """
     from .session import _coerce_records
+
     records = _coerce_records(cookies)
     now = int(__import__("time").time())
     expires = now + 7 * 24 * 3600
@@ -191,16 +212,18 @@ def _cookies_to_playwright(cookies) -> list[dict[str, Any]]:
         if not r.get("value"):
             continue
         domain = r["domain"] or _legacy_domain(r["name"])
-        out.append({
-            "name": r["name"],
-            "value": r["value"],
-            "domain": domain,
-            "path": r.get("path") or "/",
-            "expires": expires,
-            "httpOnly": False,
-            "secure": True,
-            "sameSite": "None",
-        })
+        out.append(
+            {
+                "name": r["name"],
+                "value": r["value"],
+                "domain": domain,
+                "path": r.get("path") or "/",
+                "expires": expires,
+                "httpOnly": False,
+                "secure": True,
+                "sameSite": "None",
+            }
+        )
     return out
 
 
@@ -247,9 +270,11 @@ async def goofish_page(
     sandbox = os.environ.get("GOOFISH_DESKTOP_SANDBOX") == "1"
     if sandbox:
         from gf.core.errors import GoofishError
+
         if not Path("/.dockerenv").exists() or os.environ.get("DISPLAY") != ":1":
             raise GoofishError("沙箱虚拟桌面不可用；不会回退到本机浏览器。")
         from .sandbox_browser import sandbox_page
+
         async with sandbox_page(cookies=cookies, persist_session=persist_session) as page:
             yield page
         return

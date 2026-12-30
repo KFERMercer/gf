@@ -2,6 +2,7 @@
 
 Table format degrades to json when stdout is not a TTY.
 """
+
 from __future__ import annotations
 
 import csv
@@ -26,7 +27,16 @@ class Format(StrEnum):
 
 
 # Preferred wrapper keys for common multi-row payloads.
-_WELL_KNOWN_WRAPPER_KEYS = ("items", "sessions", "messages", "records", "results", "rows", "data", "list")
+_WELL_KNOWN_WRAPPER_KEYS = (
+    "items",
+    "sessions",
+    "messages",
+    "records",
+    "results",
+    "rows",
+    "data",
+    "list",
+)
 
 
 def _is_dict_list(val: Any) -> bool:
@@ -34,7 +44,9 @@ def _is_dict_list(val: Any) -> bool:
     return isinstance(val, list) and (not val or all(isinstance(x, dict) for x in val))
 
 
-def _extract_dict_rows(data: dict[str, Any], columns: list[str] | None = None) -> list[dict[str, Any]] | None:
+def _extract_dict_rows(
+    data: dict[str, Any], columns: list[str] | None = None
+) -> list[dict[str, Any]] | None:
     """Extract rows from a dict, or return None when the dict is a single entity."""
     col_set = set(columns or [])
 
@@ -111,8 +123,11 @@ def effective_format(fmt: Format) -> Format:
 
 def render(data: Any, fmt: Format = Format.JSON, columns: list[str] | None = None) -> None:
     fmt = effective_format(fmt)
-    if fmt is Format.TABLE and isinstance(data, dict) and data.get("dry_run") is True and (
-        "itemLabelExtList" in data or "would_overwrite" in data
+    if (
+        fmt is Format.TABLE
+        and isinstance(data, dict)
+        and data.get("dry_run") is True
+        and ("itemLabelExtList" in data or "would_overwrite" in data)
     ):
         fmt = Format.JSON
 

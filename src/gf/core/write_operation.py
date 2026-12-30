@@ -3,6 +3,7 @@
 Check the circuit breaker first, then reserve one write budget for the account and
 bucket.
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterator

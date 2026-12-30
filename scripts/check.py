@@ -4,6 +4,7 @@ Independent parts run in parallel. Tests run against the wheel built in this run
 with dependency versions from uv.lock. A file missing from the package fails
 here, and the dist/ that passes these checks is the release artifact.
 """
+
 from __future__ import annotations
 
 import os
@@ -22,13 +23,20 @@ def run(name: str, *commands: list[str], **env: str) -> bool:
     started, output, code = time.monotonic(), "", 0
     for command in commands:
         result = subprocess.run(
-            command, cwd=ROOT, env={**os.environ, **env}, text=True,
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            command,
+            cwd=ROOT,
+            env={**os.environ, **env},
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
         )
         output, code = result.stdout, result.returncode
         if code:
             break
-    print(f"{'失败' if code else '通过'} {name} {time.monotonic() - started:.1f}s\n{output}", flush=True)
+    print(
+        f"{'失败' if code else '通过'} {name} {time.monotonic() - started:.1f}s\n{output}",
+        flush=True,
+    )
     return code == 0
 
 
@@ -41,7 +49,17 @@ def main() -> int:
             python = f"{env['UV_PROJECT_ENVIRONMENT']}/bin/python"
             ready = run(
                 f"依赖 {version}",
-                ["uv", "sync", "--quiet", "--locked", "--extra", "dev", "--no-install-project", "--python", version],
+                [
+                    "uv",
+                    "sync",
+                    "--quiet",
+                    "--locked",
+                    "--extra",
+                    "dev",
+                    "--no-install-project",
+                    "--python",
+                    version,
+                ],
                 **env,
             )
             if not ready or not built.result():
@@ -57,8 +75,12 @@ def main() -> int:
         results = [
             built,
             *(pool.submit(test, version) for version in PYTHONS),
-            pool.submit(run, "敏感标识", [sys.executable, "scripts/check_sensitive_identifiers.py"]),
-            pool.submit(run, "版本契约", [sys.executable, "scripts/release_metadata.py", "--check"]),
+            pool.submit(
+                run, "敏感标识", [sys.executable, "scripts/check_sensitive_identifiers.py"]
+            ),
+            pool.submit(
+                run, "版本契约", [sys.executable, "scripts/release_metadata.py", "--check"]
+            ),
         ]
     return 0 if all(result.result() for result in results) else 1
 

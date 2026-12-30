@@ -134,9 +134,7 @@ class ItemResponse:
                 remaining = deadline - asyncio.get_running_loop().time()
                 if remaining <= 0:
                     raise TimeoutError
-                result = await asyncio.wait_for(
-                    self.results.get(), remaining
-                )
+                result = await asyncio.wait_for(self.results.get(), remaining)
             except TimeoutError as exc:
                 if self.last_error is not None:
                     raise self.last_error from exc

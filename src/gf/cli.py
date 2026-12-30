@@ -1,4 +1,5 @@
 """Typer entry point: scan the registry, group commands by namespace, and inject --format."""
+
 from __future__ import annotations
 
 import sys
@@ -79,7 +80,11 @@ def _wrap(cmd: Command):
             result = cmd.func(**kwargs)
         except PartialResultError as e:
             render(e.data, fmt=fmt, columns=cmd.columns or None)
-            typer.secho(f"[{e.error.get('error_type', 'PartialResultError')}] {e}", fg=typer.colors.RED, err=True)
+            typer.secho(
+                f"[{e.error.get('error_type', 'PartialResultError')}] {e}",
+                fg=typer.colors.RED,
+                err=True,
+            )
             raise typer.Exit(code=e.exit_code) from e
         except GoofishError as e:
             typer.secho(f"[{type(e).__name__}] {e}", fg=typer.colors.RED, err=True)
@@ -133,6 +138,7 @@ def build_app() -> typer.Typer:
 def version_cmd():
     """Print the version number."""
     from gf import __version__
+
     print(f"gf-cli {__version__}")
 
 

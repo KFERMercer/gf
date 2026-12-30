@@ -4,6 +4,7 @@ The key derives from the hostname and the username, so no password is needed. Th
 machine derives the same key every time, and another machine derives a different one, so
 a cookie file does not move between machines.
 """
+
 from __future__ import annotations
 
 import base64

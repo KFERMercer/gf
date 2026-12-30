@@ -2,6 +2,7 @@
 
 Linux uses XDG. Other platforms defer to platformdirs.
 """
+
 from __future__ import annotations
 
 import sys

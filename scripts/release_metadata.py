@@ -2,6 +2,7 @@
 
 The automated release PR may only change the version, install examples, and release notes.
 """
+
 from __future__ import annotations
 
 import argparse

@@ -4,6 +4,7 @@ state, and QR login.
 Only two boundaries are fakes: the browser process that Playwright launches and
 the Goofish page inside it.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -56,32 +57,72 @@ def answer(body, *, asked="123", status=200, **request):
 
 def test_item_view_shows_what_a_buyer_sees(monkeypatch):
     body = detail(
-        desc="九成新\n\n 自用", soldPrice="0", defaultPrice=False, originalPrice="199", transportFee="0.00",
-        itemStatusStr="在线", wantCnt=0, browseCnt=12,
-        itemLabelExtList=[{"propertyText": "成色", "text": "几乎全新"}, {"propertyText": "品牌", "text": "某牌"}],
+        desc="九成新\n\n 自用",
+        soldPrice="0",
+        defaultPrice=False,
+        originalPrice="199",
+        transportFee="0.00",
+        itemStatusStr="在线",
+        wantCnt=0,
+        browseCnt=12,
+        itemLabelExtList=[
+            {"propertyText": "成色", "text": "几乎全新"},
+            {"propertyText": "品牌", "text": "某牌"},
+        ],
         imageInfos=[{"url": "https://img/1"}, {"url": "https://img/2"}],
-        seller={"nick": "卖家", "sellerId": 42, "city": "杭州", "itemCount": 7, "zhimaLevelInfo": {"levelName": "极好"}},
+        seller={
+            "nick": "卖家",
+            "sellerId": 42,
+            "city": "杭州",
+            "itemCount": 7,
+            "zhimaLevelInfo": {"levelName": "极好"},
+        },
     )
-    monkeypatch.setattr(view_command, "goofish_page", showing(Tab(answer(f" mtopjsonp1({json.dumps(body)});"))))
+    monkeypatch.setattr(
+        view_command, "goofish_page", showing(Tab(answer(f" mtopjsonp1({json.dumps(body)});")))
+    )
     result = view("123")
     expected = {
-        "title": "机械 键盘", "description": "九成新 自用", "price": "¥0", "original_price": "199", "freight": "0.00",
-        "status": "在线", "want_count": "0", "browse_count": "12", "condition": "几乎全新", "brand": "某牌",
-        "image_urls": ["https://img/1", "https://img/2"], "seller_name": "卖家", "seller_id": "42", "location": "杭州",
-        "seller_item_count": 7, "seller_credit": "极好", "seller_url": "https://www.goofish.com/personal?userId=42",
+        "title": "机械 键盘",
+        "description": "九成新 自用",
+        "price": "¥0",
+        "original_price": "199",
+        "freight": "0.00",
+        "status": "在线",
+        "want_count": "0",
+        "browse_count": "12",
+        "condition": "几乎全新",
+        "brand": "某牌",
+        "image_urls": ["https://img/1", "https://img/2"],
+        "seller_name": "卖家",
+        "seller_id": "42",
+        "location": "杭州",
+        "seller_item_count": 7,
+        "seller_credit": "极好",
+        "seller_url": "https://www.goofish.com/personal?userId=42",
     }
     assert {key: result[key] for key in expected} == expected
 
 
 def test_item_get_returns_typed_fields_and_optional_raw(account, gateway):
     body = detail(
-        wantCnt="0", defaultPrice=True, skuList=[
-            {"propertyList": [{"valueText": "黑"}, {"actualValueText": "大"}], "priceInCent": "1250", "quantity": "3"},
+        wantCnt="0",
+        defaultPrice=True,
+        skuList=[
+            {
+                "propertyList": [{"valueText": "黑"}, {"actualValueText": "大"}],
+                "priceInCent": "1250",
+                "quantity": "3",
+            },
         ],
     )["data"]
     gateway.on(DETAIL, body)
     result = get("123")
-    assert (result["price"], result["price_kind"], result["want_count"]) == ("99.5", "negotiable", 0)
+    assert (result["price"], result["price_kind"], result["want_count"]) == (
+        "99.5",
+        "negotiable",
+        0,
+    )
     assert result["sku_list"] == [{"label": "黑 / 大", "price": "12.5", "quantity": 3}]
     assert result["raw"]["data"] == body
     assert "raw" not in get("123", compact=True)
@@ -102,15 +143,18 @@ async def test_only_the_genuine_response_for_the_requested_item_is_used():
     assert not any(tab.listeners.values())
 
 
-@pytest.mark.parametrize("body", [
-    detail("456"),
-    detail(ret="SUCCESSFUL::伪成功"),
-    detail(imageInfos="不是列表"),
-    detail(seller="不是对象"),
-    {"ret": [], "data": {}},
-    {"ret": ["SUCCESS::"], "data": {}},
-    "<html>",
-])
+@pytest.mark.parametrize(
+    "body",
+    [
+        detail("456"),
+        detail(ret="SUCCESSFUL::伪成功"),
+        detail(imageInfos="不是列表"),
+        detail(seller="不是对象"),
+        {"ret": [], "data": {}},
+        {"ret": ["SUCCESS::"], "data": {}},
+        "<html>",
+    ],
+)
 async def test_unverifiable_details_are_errors_not_items(body):
     with pytest.raises(GoofishError):
         await read_item_page(Tab(answer(body)), "123")
@@ -149,14 +193,22 @@ SEARCH = "mtop.taobao.idlemtopsearch.pc.search"
 
 
 def card(item_id, **fields):
-    content = {"itemId": item_id, "title": f"商品{item_id}", "price": [{"type": "integer", "text": "10"}], **fields}
+    content = {
+        "itemId": item_id,
+        "title": f"商品{item_id}",
+        "price": [{"type": "integer", "text": "10"}],
+        **fields,
+    }
     return {"data": {"item": {"main": {"exContent": content}}}}
 
 
 def results(*cards, **control):
     cards = [c if isinstance(c, dict) else card(c) for c in cards]
     control = {"hasItems": True, "numFound": len(cards), **control}
-    return {"ret": ["SUCCESS::"], "data": {"resultList": cards, "resultInfo": {"searchResControlFields": control}}}
+    return {
+        "ret": ["SUCCESS::"],
+        "data": {"resultList": cards, "resultInfo": {"searchResControlFields": control}},
+    }
 
 
 class SearchSite(Tab):
@@ -227,36 +279,72 @@ def ids(result):
     return [item["item_id"] for item in result["items"]]
 
 
-@pytest.mark.parametrize(("options", "found", "fetched", "reason"), [
-    ({}, ["1", "2"], 1, "pages_reached"),
-    ({"pages": 3}, ["1", "2", "3", "4"], 3, "pages_reached"),
-    ({"pages": 9}, ["1", "2", "3", "4"], 3, "last_page"),
-    ({"pages": 9, "limit": 3}, ["1", "2", "3"], 2, "limit"),
-])
+@pytest.mark.parametrize(
+    ("options", "found", "fetched", "reason"),
+    [
+        ({}, ["1", "2"], 1, "pages_reached"),
+        ({"pages": 3}, ["1", "2", "3", "4"], 3, "pages_reached"),
+        ({"pages": 9}, ["1", "2", "3", "4"], 3, "last_page"),
+        ({"pages": 9, "limit": 3}, ["1", "2", "3"], 2, "limit"),
+    ],
+)
 def test_search_collects_each_item_once_across_pages(site, options, found, fetched, reason):
     site([1, 2], [2, 3], [3, 4])
     result = search("键盘", **options)
     assert ids(result) == found
     assert [item["rank"] for item in result["items"]] == list(range(1, len(found) + 1))
-    assert (result["pages_fetched"], result["pages_total"], result["stopped_reason"]) == (fetched, 3, reason)
+    assert (result["pages_fetched"], result["pages_total"], result["stopped_reason"]) == (
+        fetched,
+        3,
+        reason,
+    )
     assert result["complete"]
 
 
 def test_search_reads_card_fields_by_meaning(site):
     tags = {
-        "r2": {"tagList": [{"data": {"propertyText": "成色", "content": "几乎全新"}},
-                           {"data": {"propertyText": "品牌", "content": "某牌"}},
-                           {"data": {"type": "img", "content": "图标"}}]},
+        "r2": {
+            "tagList": [
+                {"data": {"propertyText": "成色", "content": "几乎全新"}},
+                {"data": {"propertyText": "品牌", "content": "某牌"}},
+                {"data": {"type": "img", "content": "图标"}},
+            ]
+        },
         "r3": {"tagList": [{"data": {"type": "strikethroughText", "content": "¥199"}}]},
         "r4": {"tagList": [{"data": {"content": "百分百好评"}}]},
     }
-    site([card(1, fishTags=tags, area="杭州", userNickName="卖家", detailParams={"soldPrice": "88.8"}),
-          card(2, price=[{"type": "sign", "text": "¥"}, {"type": "integer", "text": "1"}, {"type": "decimal", "text": ".50"},
-                         {"type": "unit", "text": "万"}]),
-          card("abc")])
+    site(
+        [
+            card(
+                1,
+                fishTags=tags,
+                area="杭州",
+                userNickName="卖家",
+                detailParams={"soldPrice": "88.8"},
+            ),
+            card(
+                2,
+                price=[
+                    {"type": "sign", "text": "¥"},
+                    {"type": "integer", "text": "1"},
+                    {"type": "decimal", "text": ".50"},
+                    {"type": "unit", "text": "万"},
+                ],
+            ),
+            card("abc"),
+        ]
+    )
     first, second = search("键盘")["items"]
-    expected = {"price": "¥88.8", "original_price": "¥199", "condition": "几乎全新", "brand": "某牌", "badge": "百分百好评",
-                "location": "杭州", "seller_nick": "卖家", "url": "https://www.goofish.com/item?id=1"}
+    expected = {
+        "price": "¥88.8",
+        "original_price": "¥199",
+        "condition": "几乎全新",
+        "brand": "某牌",
+        "badge": "百分百好评",
+        "location": "杭州",
+        "seller_nick": "卖家",
+        "url": "https://www.goofish.com/item?id=1",
+    }
     assert {key: first[key] for key in expected} == expected
     assert (second["price"], second["condition"]) == ("¥1.50", None)
 
@@ -268,26 +356,37 @@ def test_recommendations_are_never_reported_as_matches(site):
     assert (result["result_kind"], result["recommendations_present"]) == ("empty", True)
 
 
-@pytest.mark.parametrize(("page", "error", "code"), [
-    ("RGV587_ERROR::SM", "blocked", 76),
-    ("FAIL_SYS_SESSION_EXPIRED::", "authentication_required", 77),
-    ("FAIL_BIZ::拒绝", "search_response_rejected", 1),
-    ({"ret": ["SUCCESS::"], "data": {}}, "schema_changed", 1),
-    (PlaywrightError("页面崩溃"), "browser_error", 1),
-    ([1, 2], "page_stale", 1),
-])
+@pytest.mark.parametrize(
+    ("page", "error", "code"),
+    [
+        ("RGV587_ERROR::SM", "blocked", 76),
+        ("FAIL_SYS_SESSION_EXPIRED::", "authentication_required", 77),
+        ("FAIL_BIZ::拒绝", "search_response_rejected", 1),
+        ({"ret": ["SUCCESS::"], "data": {}}, "schema_changed", 1),
+        (PlaywrightError("页面崩溃"), "browser_error", 1),
+        ([1, 2], "page_stale", 1),
+    ],
+)
 def test_interrupted_paging_keeps_results_but_reports_failure(site, page, error, code):
     site([1, 2], page)
     result = runner.invoke(app, ["search", "items", "键盘", "--pages", "2", "--format", "json"])
     data = json.loads(result.stdout)
-    assert (result.exit_code, data["errors"][0]["error_type"], data["complete"]) == (code, error, False)
+    assert (result.exit_code, data["errors"][0]["error_type"], data["complete"]) == (
+        code,
+        error,
+        False,
+    )
     assert ids(data) == ["1", "2"]
 
 
 def test_page_without_new_items_ends_the_search(site):
     site([1, 2], [2, 1], [3])
     result = search("键盘", pages=3)
-    assert (ids(result), result["stopped_reason"], result["complete"]) == (["1", "2"], "no_new", True)
+    assert (ids(result), result["stopped_reason"], result["complete"]) == (
+        ["1", "2"],
+        "no_new",
+        True,
+    )
 
 
 def test_transient_login_wall_is_retried_once(site):
@@ -300,9 +399,14 @@ def test_transient_login_wall_is_retried_once(site):
     assert tab.opened == 2
 
 
-@pytest.mark.parametrize(("page", "message"), [
-    ("RGV587_ERROR::SM", "风控"), ("FAIL_BIZ::拒绝", "拒绝"), ({"ret": ["SUCCESS::"], "data": {}}, "响应结构"),
-])
+@pytest.mark.parametrize(
+    ("page", "message"),
+    [
+        ("RGV587_ERROR::SM", "风控"),
+        ("FAIL_BIZ::拒绝", "拒绝"),
+        ({"ret": ["SUCCESS::"], "data": {}}, "响应结构"),
+    ],
+)
 def test_first_page_failure_is_an_error_not_an_empty_result(site, page, message):
     tab = site(page)
     with pytest.raises(GoofishError, match=message):
@@ -378,7 +482,9 @@ class Chrome:
     @property
     def users(self):
         """The account injected at each launch."""
-        return [next((c["value"] for c in x.jar if c["name"] == "unb"), None) for x in self.contexts]
+        return [
+            next((c["value"] for c in x.jar if c["name"] == "unb"), None) for x in self.contexts
+        ]
 
 
 @pytest.fixture
@@ -414,15 +520,21 @@ def test_cookies_keep_their_original_domain_and_path(home, chrome):
     records = [
         {"name": "same", "value": "a", "domain": ".goofish.com", "path": "/im"},
         {"name": "same", "value": "b", "domain": ".taobao.com", "path": "/"},
-        *({"name": n, "value": "v", "domain": "", "path": ""} for n in ("unb", "_m_h5_tk", "cookie2")),
+        *(
+            {"name": n, "value": "v", "domain": "", "path": ""}
+            for n in ("unb", "_m_h5_tk", "cookie2")
+        ),
     ]
     write_cookies_json(home / "cookies.json", records)
     asyncio.run(visit())
     assert {(c["name"], c["value"], c["domain"], c["path"]) for c in chrome.contexts[0].jar} == {
-        ("same", "a", ".goofish.com", "/im"), ("same", "b", ".taobao.com", "/"),
+        ("same", "a", ".goofish.com", "/im"),
+        ("same", "b", ".taobao.com", "/"),
         # A record without source information: the signing token belongs to the
         # Taobao domain, the rest to the Goofish domain.
-        ("unb", "v", ".goofish.com", "/"), ("_m_h5_tk", "v", ".taobao.com", "/"), ("cookie2", "v", ".taobao.com", "/"),
+        ("unb", "v", ".goofish.com", "/"),
+        ("_m_h5_tk", "v", ".taobao.com", "/"),
+        ("cookie2", "v", ".taobao.com", "/"),
     }
 
 
@@ -439,11 +551,26 @@ def test_browser_choice_follows_the_environment(monkeypatch, tmp_path):
     assert browser.browser_launch_options() == {"executable_path": str(path)}
 
 
-@pytest.mark.parametrize(("message", "error", "advice"), [
-    ("Chromium distribution 'chrome' is not found at /opt", BrowserNotFoundError, "GOOFISH_CHROME_PATH"),
-    ("Executable doesn't exist at /x\nplaywright install", BrowserNotFoundError, "playwright install chromium"),
-    ("Host system is missing dependencies: playwright install-deps", PlaywrightError, "install-deps"),
-])
+@pytest.mark.parametrize(
+    ("message", "error", "advice"),
+    [
+        (
+            "Chromium distribution 'chrome' is not found at /opt",
+            BrowserNotFoundError,
+            "GOOFISH_CHROME_PATH",
+        ),
+        (
+            "Executable doesn't exist at /x\nplaywright install",
+            BrowserNotFoundError,
+            "playwright install chromium",
+        ),
+        (
+            "Host system is missing dependencies: playwright install-deps",
+            PlaywrightError,
+            "install-deps",
+        ),
+    ],
+)
 def test_launch_failures_point_to_the_right_fix(account, chrome, home, message, error, advice):
     chrome.error = message
     with pytest.raises(error, match=advice):
@@ -497,7 +624,9 @@ def installed(monkeypatch):
             def loader(domain_name="", cookies=cookies):
                 if isinstance(cookies, Exception):
                     raise cookies
-                return [SimpleNamespace(name=n, value=v, domain=d, path="/") for n, v, d in cookies] or CookieJar()
+                return [
+                    SimpleNamespace(name=n, value=v, domain=d, path="/") for n, v, d in cookies
+                ] or CookieJar()
 
             setattr(module, name, loader)
         monkeypatch.setitem(sys.modules, "browser_cookie3", module)
@@ -516,19 +645,27 @@ LOGGED_IN = [("unb", "u9", ".goofish.com"), ("_m_h5_tk", "tk_9", ".taobao.com")]
 
 def test_import_finds_the_logged_in_browser_and_takes_only_alibaba_cookies(home, installed):
     installed(
-        chrome=PermissionError("数据库被锁"), edge=LOGGED_IN[:1], safari=[],
+        chrome=PermissionError("数据库被锁"),
+        edge=LOGGED_IN[:1],
+        safari=[],
         firefox=[*LOGGED_IN, ("bank", "secret", ".bank.example.com")],
     )
     result = runner.invoke(app, ["auth", "login", "--format", "json"])
     assert json.loads(result.stdout)["source"] == "browser:firefox"
     assert {(c["name"], c["domain"]) for c in Session.load().cookie_records} == {
-        ("unb", ".goofish.com"), ("_m_h5_tk", ".taobao.com"),
+        ("unb", ".goofish.com"),
+        ("_m_h5_tk", ".taobao.com"),
     }
 
 
-@pytest.mark.parametrize(("name", "message"), [
-    ("auto", "所有浏览器都没找到"), ("edge", "edge 里没找到"), ("netscape", "不认识的浏览器"),
-])
+@pytest.mark.parametrize(
+    ("name", "message"),
+    [
+        ("auto", "所有浏览器都没找到"),
+        ("edge", "edge 里没找到"),
+        ("netscape", "不认识的浏览器"),
+    ],
+)
 def test_failed_import_explains_why(home, installed, name, message):
     installed(edge=LOGGED_IN[:1])
     result = runner.invoke(app, ["auth", "login", "--browser", name])
@@ -568,7 +705,8 @@ def login_page(chrome, instant):
 
 def test_qr_login_starts_clean_and_waits_for_the_full_session(account, home, chrome, login_page):
     login_page += [
-        {"name": n, "value": f"new-{n}", "domain": ".goofish.com", "path": "/"} for n in ("unb", "_m_h5_tk", "cookie2")
+        {"name": n, "value": f"new-{n}", "domain": ".goofish.com", "path": "/"}
+        for n in ("unb", "_m_h5_tk", "cookie2")
     ]
     result = runner.invoke(app, ["auth", "login", "--qr", "--format", "json"])
     assert json.loads(result.stdout)["unb"] == "new-unb"

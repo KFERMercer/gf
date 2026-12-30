@@ -1,4 +1,5 @@
 """Authentication and invocation strategies for commands."""
+
 from __future__ import annotations
 
 from enum import StrEnum

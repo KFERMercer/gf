@@ -3,6 +3,7 @@
 Behavior matches the web JavaScript. Running in process avoids starting a Node process
 per call, since a session list can decode hundreds of push payloads.
 """
+
 from __future__ import annotations
 
 import base64
@@ -60,8 +61,14 @@ def generate_uuid() -> str:
 # token -> struct format. 64-bit integers are handled separately: the web client turns
 # them into strings to avoid JS precision loss.
 _NUMBERS = {
-    0xCA: ">f", 0xCB: ">d", 0xCC: ">B", 0xCD: ">H", 0xCE: ">I",
-    0xD0: ">b", 0xD1: ">h", 0xD2: ">i",
+    0xCA: ">f",
+    0xCB: ">d",
+    0xCC: ">B",
+    0xCD: ">H",
+    0xCE: ">I",
+    0xD0: ">b",
+    0xD1: ">h",
+    0xD2: ">i",
 }
 _INT64 = {0xCF: ">Q", 0xD3: ">q"}
 _STRINGS = {0xD9: ">B", 0xDA: ">H", 0xDB: ">I"}
@@ -81,7 +88,7 @@ class _Reader:
         end = self.pos + size
         if end > len(self.data):
             raise ValueError("推送数据不完整")
-        chunk = self.data[self.pos:end]
+        chunk = self.data[self.pos : end]
         self.pos = end
         return chunk
 

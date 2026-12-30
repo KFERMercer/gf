@@ -61,16 +61,18 @@ def recommend(
     unique_code = str(time.time_ns() // 1000)
     image_infos: list[dict[str, Any]] = []
     for img in images:
-        image_infos.append({
-            "extraInfo": {"isH": "false", "isT": "false", "raw": "false"},
-            "isQrCode": False,
-            "url": img["url"],
-            "heightSize": img["height"],
-            "widthSize": img["width"],
-            "major": True,
-            "type": 0,
-            "status": "done",
-        })
+        image_infos.append(
+            {
+                "extraInfo": {"isH": "false", "isT": "false", "raw": "false"},
+                "isQrCode": False,
+                "url": img["url"],
+                "heightSize": img["height"],
+                "widthSize": img["width"],
+                "major": True,
+                "type": 0,
+                "status": "done",
+            }
+        )
 
     raw = call(
         session,

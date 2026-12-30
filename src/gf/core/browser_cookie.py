@@ -11,6 +11,7 @@ Two extraction paths run in order:
 2. subprocess: fork a child process. macOS can scope Keychain access differently for
    the main process and a child, so this path recovers cases the first path misses.
 """
+
 from __future__ import annotations
 
 import functools
@@ -33,8 +34,13 @@ GOOFISH_DOMAINS = ("goofish.com", "taobao.com")
 # Host allowlist applied before cookies are stored. Both extraction paths use this
 # constant so they select the same field set.
 ALLOWED_HOSTS = (
-    "goofish.com", "taobao.com", "tmall.com",
-    "alibaba.com", "alicdn.com", "aliyun.com", "mmstat.com",
+    "goofish.com",
+    "taobao.com",
+    "tmall.com",
+    "alibaba.com",
+    "alicdn.com",
+    "aliyun.com",
+    "mmstat.com",
 )
 
 # A login state counts as valid only when these keys are present.
@@ -51,6 +57,7 @@ class BrowserCookieError(Exception):
 
 # browser_cookie3 reflection: list the usable browsers
 
+
 @functools.lru_cache(maxsize=1)
 def available_browsers() -> tuple[str, ...]:
     """List loaders that `browser_cookie3` exposes and that accept `domain_name`.
@@ -63,19 +70,22 @@ def available_browsers() -> tuple[str, ...]:
 
     import browser_cookie3 as bc3
 
-    return tuple(sorted(
-        name
-        for name in dir(bc3)
-        if not name.startswith("_")
-        and name != "load"
-        and callable(getattr(bc3, name))
-        and hasattr(getattr(bc3, name), "__code__")
-        and "domain_name" in inspect.signature(getattr(bc3, name)).parameters
-    ))
+    return tuple(
+        sorted(
+            name
+            for name in dir(bc3)
+            if not name.startswith("_")
+            and name != "load"
+            and callable(getattr(bc3, name))
+            and hasattr(getattr(bc3, name), "__code__")
+            and "domain_name" in inspect.signature(getattr(bc3, name)).parameters
+        )
+    )
 
 
 def _get_loader(browser: str):
     import browser_cookie3 as bc3
+
     loader = getattr(bc3, browser, None)
     if loader is None or not callable(loader):
         raise BrowserCookieError(
@@ -85,6 +95,7 @@ def _get_loader(browser: str):
 
 
 # Per-browser extraction: in-process, then subprocess
+
 
 def _extract_in_process(browser: str) -> list[dict[str, str]] | None:
     """Import `browser_cookie3` and call the loader in this process.
@@ -113,7 +124,7 @@ def _extract_via_subprocess(browser: str) -> list[dict[str, str]] | None:
     child through argv and reuses the same constant as `_jars_to_dict`, so both paths
     select the same fields.
     """
-    script = '''
+    script = """
 import json, sys
 try:
     import browser_cookie3 as bc3
@@ -133,15 +144,24 @@ for d in domains:
         for c in loader(domain_name=d):
             host = (c.domain or "").lstrip(".")
             if any(h in host for h in hosts):
-                out.append({"name": c.name, "value": c.value, "domain": c.domain or "", "path": c.path or "/"})
+                out.append(
+                    {
+                        "name": c.name,
+                        "value": c.value,
+                        "domain": c.domain or "",
+                        "path": c.path or "/",
+                    }
+                )
     except Exception as e:
         print(json.dumps({"error": f"extract-fail:{e}"})); sys.exit(0)
 print(json.dumps({"cookies": {r["name"]: r["value"] for r in out}, "_v2": out}))
-'''
+"""
     try:
         result = subprocess.run(
             [
-                sys.executable, "-c", script,
+                sys.executable,
+                "-c",
+                script,
                 browser,
                 ",".join(GOOFISH_DOMAINS),
                 ",".join(ALLOWED_HOSTS),
@@ -189,12 +209,14 @@ def _jars_to_dict(jars: list[Any]) -> list[CookieRecord]:
             key = (cookie.name, cookie.domain or "", cookie.path or "/")
             if key not in seen:
                 seen.add(key)
-                out.append({
-                    "name": cookie.name,
-                    "value": cookie.value,
-                    "domain": cookie.domain or "",
-                    "path": cookie.path or "/",
-                })
+                out.append(
+                    {
+                        "name": cookie.name,
+                        "value": cookie.value,
+                        "domain": cookie.domain or "",
+                        "path": cookie.path or "/",
+                    }
+                )
     return out
 
 
@@ -224,6 +246,7 @@ def _is_valid(cookies: list[dict[str, str]] | dict[str, str]) -> bool:
 
 
 # Public entry point
+
 
 def extract_goofish_cookies(
     browser: str = "auto",
@@ -257,8 +280,7 @@ def extract_goofish_cookies(
     browsers = available_browsers()
     if not browsers:
         raise BrowserCookieError(
-            "browser_cookie3 没枚举到任何浏览器。"
-            "请确认安装：`pip install browser-cookie3`。"
+            "browser_cookie3 没枚举到任何浏览器。请确认安装：`pip install browser-cookie3`。"
         )
 
     # Probe every browser concurrently and return on the first success. A `with

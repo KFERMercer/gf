@@ -24,6 +24,7 @@ strategy.
 The backend error code is `FAIL_SYS_TOKEN_EXOIRED`. EXOIRED is not a typo for
 EXPIRED, and it matches `_AUTH_KEYWORDS` and `_is_recoverable_auth_error`.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -207,10 +208,7 @@ def refresh_cookies_via_browser(session: Session, *, persist: bool = True) -> bo
                 with contextlib.suppress(Exception):
                     winner_records, winner_digest = _load_cookies_with_digest(path)
                     winner_flat = _records_to_flat(winner_records)
-                    if (
-                        winner_flat.get("unb") == session.unb
-                        and winner_flat.get("_m_h5_tk")
-                    ):
+                    if winner_flat.get("unb") == session.unb and winner_flat.get("_m_h5_tk"):
                         session.apply_cookie_records(winner_records, digest=winner_digest)
         except OSError as e:
             logger.debug(f"写回 cookies.json 失败（内存里仍生效）：{e}")
