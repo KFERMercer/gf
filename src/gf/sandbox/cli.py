@@ -190,7 +190,7 @@ def start(
             "-p",
             f"127.0.0.1:{port}:6080",
             "--mount",
-            f"type=volume,source={VOLUME},target=/home/pwuser/.gf",
+            f"type=volume,source={VOLUME},target=/gf-state",
             image,
             capture=True,
         )

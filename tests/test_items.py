@@ -412,12 +412,12 @@ def test_risk_control_stops_all_writes_until_reset(shop, monkeypatch, home):
 
 
 @pytest.mark.parametrize("state", ["{broken", '{"item.write": "x"}', "[]"])
-def test_corrupt_guard_state_blocks_writes_instead_of_resetting(shop, home, state):
-    (home / "limiter.json").write_text(state)
+def test_corrupt_guard_state_blocks_writes_instead_of_resetting(shop, state_home, state):
+    (state_home / "limiter.json").write_text(state)
     with pytest.raises(GoofishError):
         delete("123")
     assert not shop.calls
-    assert (home / "limiter.json").read_text() == state
+    assert (state_home / "limiter.json").read_text() == state
 
 
 # ---------- 图片与列表 ----------

@@ -2,25 +2,25 @@
 
 用于 WebSocket 鉴权（/reg 阶段）。不同于 HTTP 的 _m_h5_tk，这个 token 是给 IM 长连用的。
 
-accessToken 会被缓存到 ~/.gf/im_token.json（TTL 由 GOOFISH_TOKEN_TTL 控制，默认 30 分钟）。
+accessToken 会被缓存到状态目录下的 im_token.json（TTL 由 GOOFISH_TOKEN_TTL 控制，默认 30 分钟）。
 闲鱼风控对 `mtop.taobao.idlemessage.pc.login.token` 比较敏感，高频调用会 RGV587。
 """
 
 import json
 import os
 import time
-from pathlib import Path
 from typing import Any
 
 from filelock import FileLock, Timeout
 
+from gf.core import paths
 from gf.core.errors import AuthRequiredError, GoofishError
 from gf.core.local_state import atomic_write
 from gf.core.mtop import call
 from gf.core.session import Session
 
 IM_APP_KEY = "444e9908a51d1cb236a27862abc769c9"
-TOKEN_CACHE = Path.home() / ".gf" / "im_token.json"
+TOKEN_CACHE = paths.state_dir() / "im_token.json"
 DEFAULT_TTL = 30 * 60  # 30 分钟，远低于真实 token 过期（观察约 2h）
 
 

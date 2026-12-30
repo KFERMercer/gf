@@ -22,7 +22,8 @@ import requests
 from websockets.sync.server import serve
 
 from gf.commands.auth import login as login_command
-from gf.core import guard, limiter, session, token, ws
+from gf.core import browser, guard, limiter, sandbox_browser, session, token, ws
+from gf.sandbox import runtime
 
 COOKIES = {"unb": "u1", "_m_h5_tk": "tk_1", "cookie2": "c2", "tracknick": "nick"}
 
@@ -35,22 +36,37 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("GOOFISH_NO_CHROME_BOOTSTRAP", "1")
     monkeypatch.setenv("GOOFISH_AUTO_REFRESH_TOKEN", "0")
-    state = tmp_path / ".gf"
-    for module, name, file in (
-        (session, "DEFAULT_COOKIE_PATH", "cookies.json"),
-        (login_command, "DEFAULT_COOKIE_PATH", "cookies.json"),
-        (session, "DEVICE_CACHE_PATH", "device.json"),
-        (token, "TOKEN_CACHE", "im_token.json"),
-        (limiter, "STATE_PATH", "limiter.json"),
-        (guard, "STATE_PATH", "circuit.json"),
+    config = tmp_path / ".config" / "gf"
+    state = tmp_path / ".local" / "state" / "gf"
+    cache = tmp_path / ".cache" / "gf"
+    for module, name, path in (
+        (session, "DEFAULT_COOKIE_PATH", config / "cookies.json"),
+        (login_command, "DEFAULT_COOKIE_PATH", config / "cookies.json"),
+        (session, "DEVICE_CACHE_PATH", config / "device.json"),
+        (sandbox_browser, "ROOT", config),
+        (sandbox_browser, "STATE_PATH", config / "desktop-session.enc"),
+        (token, "TOKEN_CACHE", state / "im_token.json"),
+        (limiter, "STATE_PATH", state / "limiter.json"),
+        (guard, "STATE_PATH", state / "circuit.json"),
+        (sandbox_browser, "LOCK_PATH", state / "desktop-browser.lock"),
+        (browser, "PROFILES_PARENT", cache / "profiles"),
+        (runtime, "PROFILE", cache / "desktop-profile"),
     ):
-        monkeypatch.setattr(module, name, state / file)
+        monkeypatch.setattr(module, name, path)
 
     def offline(*_args, **_kwargs):
         raise AssertionError("测试不得访问外网")
 
     monkeypatch.setattr(requests.Session, "send", offline)
-    return state
+    return config
+
+
+@pytest.fixture
+def state_home(tmp_path):
+    """运行时状态目录：限流、熔断、token 缓存。"""
+    path = tmp_path / ".local" / "state" / "gf"
+    path.mkdir(parents=True)
+    return path
 
 
 @pytest.fixture

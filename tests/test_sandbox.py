@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 from contextlib import asynccontextmanager, nullcontext
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -117,7 +116,7 @@ def test_login_is_confirmed_by_the_platform_and_never_printed(docker, valid, cod
 
 
 def test_restart_drops_old_tabs_but_keeps_the_login(monkeypatch):
-    default = Path.home() / ".gf" / "desktop-profile" / "Default"
+    default = runtime.PROFILE / "Default"
     (default / "Sessions").mkdir(parents=True)
     (default / "Cookies").write_bytes(b"login")
     chromium = SimpleNamespace(executable_path="/chrome")
@@ -164,6 +163,7 @@ def desktop(home, monkeypatch):
     monkeypatch.setattr(sandbox_browser, "async_playwright", playwright)
     monkeypatch.setattr(sandbox_browser, "ROOT", home)
     monkeypatch.setattr(sandbox_browser, "STATE_PATH", home / "desktop-session.enc")
+    monkeypatch.setattr(sandbox_browser, "LOCK_PATH", home / "desktop-browser.lock")
     monkeypatch.setattr(sandbox_browser, "_generation", lambda: "first-boot")
     return jar
 

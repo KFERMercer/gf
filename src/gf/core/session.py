@@ -21,12 +21,13 @@ import requests
 from filelock import FileLock, Timeout
 from loguru import logger
 
+from gf.core import paths
 from gf.core.cookie_types import CookieRecord
 from gf.core.crypto import decrypt_cookies, encrypt_cookies
 from gf.core.errors import AuthRequiredError, GoofishError
 from gf.core.sign import generate_device_id
 
-DEFAULT_COOKIE_PATH = Path.home() / ".gf" / "cookies.json"
+DEFAULT_COOKIE_PATH = paths.config_dir() / "cookies.json"
 
 
 def resolve_cookie_path(cookie_path: Path | str | None = None) -> Path:
@@ -37,7 +38,7 @@ def resolve_cookie_path(cookie_path: Path | str | None = None) -> Path:
     return Path(os.path.expanduser(
         cookie_path or os.environ.get("GOOFISH_COOKIES_PATH") or DEFAULT_COOKIE_PATH
     ))
-DEVICE_CACHE_PATH = Path.home() / ".gf" / "device.json"
+DEVICE_CACHE_PATH = paths.config_dir() / "device.json"
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
     "AppleWebKit/537.36 (KHTML, like Gecko) "

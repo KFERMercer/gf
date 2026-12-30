@@ -85,7 +85,7 @@ def test_first_use_imports_from_browser_but_never_stores_a_partial_login(home, m
 
 
 def test_plaintext_login_from_old_versions_is_encrypted_in_place(home):
-    home.mkdir()
+    home.mkdir(parents=True)
     path = home / "cookies.json"
     path.write_text(json.dumps({"unb": "u1", "_m_h5_tk": "tk_1"}))
     assert Session.load().unb == "u1"

@@ -10,10 +10,11 @@ from pathlib import Path
 
 from filelock import FileLock
 
+from gf.core import paths
 from gf.core.errors import GoofishError, RiskControlError
 from gf.core.local_state import atomic_write, locked_state
 
-STATE_PATH = Path.home() / ".gf" / "circuit.json"
+STATE_PATH = paths.state_dir() / "circuit.json"
 DEFAULT_BREAK_MINUTES = 10
 
 

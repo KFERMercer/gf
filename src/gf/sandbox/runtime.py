@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import os
 import shutil
-from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from gf.core.paths import cache_dir
+
+PROFILE = cache_dir() / "desktop-profile"
+
 
 def main() -> None:
-    profile = Path.home() / ".gf" / "desktop-profile"
+    profile = PROFILE
     profile.mkdir(parents=True, exist_ok=True, mode=0o700)
     # 容器停止会被 Chrome 当作系统关机，下次启动恢复全部旧标签页并再开一个新页，
     # 逐次累积、争抢 CPU。这里只清标签页记录；会话 cookie 由加密快照恢复。

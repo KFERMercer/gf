@@ -5,13 +5,13 @@ from __future__ import annotations
 import hashlib
 import json
 from contextlib import asynccontextmanager
-from pathlib import Path
 from urllib.request import ProxyHandler, build_opener
 
 from filelock import FileLock, Timeout
 from loguru import logger
 from playwright.async_api import async_playwright
 
+from . import paths
 from .browser_cookie import ALLOWED_HOSTS
 from .crypto import decrypt_cookies, encrypt_cookies
 from .errors import AuthRequiredError, GoofishError
@@ -25,8 +25,9 @@ from .session import (
 )
 
 ENDPOINT = "http://127.0.0.1:9222"
-ROOT = Path.home() / ".gf"
+ROOT = paths.config_dir()
 STATE_PATH = ROOT / "desktop-session.enc"
+LOCK_PATH = paths.state_dir() / "desktop-browser.lock"
 
 
 def _allowed(cookie: dict) -> bool:
@@ -79,7 +80,8 @@ async def sandbox_page(*, cookies=None, persist_session: bool = True):
         records, original_digest = _coerce_records(cookies), None
     expected_user = _records_to_flat(records).get("unb")
     ROOT.mkdir(parents=True, exist_ok=True)
-    lock = FileLock(ROOT / "desktop-browser.lock", timeout=0, mode=0o600)
+    LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
+    lock = FileLock(LOCK_PATH, timeout=0, mode=0o600)
     try:
         lock.acquire()
     except Timeout as exc:

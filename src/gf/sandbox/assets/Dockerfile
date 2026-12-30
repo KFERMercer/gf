@@ -6,8 +6,8 @@ RUN python -m venv --without-pip /opt/venv && pip --python /opt/venv/bin/python 
 COPY package /opt/gf
 RUN pip --python /opt/venv/bin/python install --no-deps --no-build-isolation /opt/gf
 COPY entrypoint.sh /opt/entrypoint.sh
-RUN chmod 755 /opt/entrypoint.sh && mkdir -p /home/pwuser/.gf && chown pwuser:pwuser /home/pwuser/.gf && chmod 700 /home/pwuser/.gf
+RUN chmod 755 /opt/entrypoint.sh && mkdir -p /gf-state/config/gf /gf-state/state/gf /gf-state/cache/gf && chown -R pwuser:pwuser /gf-state && chmod 700 /gf-state
 USER pwuser
-ENV HOME=/home/pwuser PATH=/opt/venv/bin:$PATH DISPLAY=:1 GOOFISH_DESKTOP_SANDBOX=1 GOOFISH_HEADLESS=0 GOOFISH_NO_CHROME_BOOTSTRAP=1
+ENV HOME=/home/pwuser PATH=/opt/venv/bin:$PATH DISPLAY=:1 GOOFISH_DESKTOP_SANDBOX=1 GOOFISH_HEADLESS=0 GOOFISH_NO_CHROME_BOOTSTRAP=1 XDG_CONFIG_HOME=/gf-state/config XDG_STATE_HOME=/gf-state/state XDG_CACHE_HOME=/gf-state/cache
 WORKDIR /home/pwuser
 ENTRYPOINT ["/opt/entrypoint.sh"]

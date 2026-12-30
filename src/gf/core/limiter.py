@@ -8,10 +8,11 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+from gf.core import paths
 from gf.core.errors import GoofishError, RateLimitedError
 from gf.core.local_state import locked_state
 
-STATE_PATH = Path.home() / ".gf" / "limiter.json"
+STATE_PATH = paths.state_dir() / "limiter.json"
 DEFAULT_WRITE_RPM = 1
 DEFAULT_MEDIA_RPM = 9
 

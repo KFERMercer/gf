@@ -1,8 +1,10 @@
 #!/bin/bash
 set -euo pipefail
 umask 077
-mkdir -p "$HOME/.gf"
-chmod 700 "$HOME/.gf"
+for base in "${XDG_CONFIG_HOME:-$HOME/.config}" "${XDG_STATE_HOME:-$HOME/.local/state}" "${XDG_CACHE_HOME:-$HOME/.cache}"; do
+    mkdir -p "$base/gf"
+    chmod 700 "$base/gf"
+done
 # 显示器仅属于此容器；异常停止后不得让旧锁阻止重启。
 rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
 children=()
@@ -24,9 +26,9 @@ xdpyinfo -display :1 >/dev/null
 fluxbox >/tmp/fluxbox.log 2>&1 &
 children+=("$!")
 # 此处仅在容器启动时执行，清理异常停止留下的 Chrome 进程锁，不删除 profile。
-rm -f "$HOME/.gf/desktop-profile/SingletonLock" \
-    "$HOME/.gf/desktop-profile/SingletonCookie" \
-    "$HOME/.gf/desktop-profile/SingletonSocket"
+rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/gf/desktop-profile/SingletonLock" \
+    "${XDG_CACHE_HOME:-$HOME/.cache}/gf/desktop-profile/SingletonCookie" \
+    "${XDG_CACHE_HOME:-$HOME/.cache}/gf/desktop-profile/SingletonSocket"
 python -m gf.sandbox.runtime >/tmp/browser.log 2>&1 &
 children+=("$!")
 python - <<'PY'

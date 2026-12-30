@@ -55,11 +55,11 @@ gf sandbox browse --item-id <商品ID> --timeout 900
 
 ## 登录态与升级
 
-登录态、设备标识、限流和熔断状态都位于专属卷 `goofish-sandbox-state`。卷不与宿主机 `~/.gf` 共享；不会读取或导入日常浏览器的 cookie。CLI cookie 和额外会话快照继续使用现有加密格式，浏览器 profile 由 Chromium 管理。固定容器 hostname 和用户保证停机、重启及重建后可解密。该卷包含敏感登录信息，应按本机凭证保护；加密机制不是对 Docker 管理员的访问隔离。
+登录态、设备标识、限流和熔断状态都放在专属卷 `goofish-sandbox-state`，挂载点是容器内的 `/gf-state`。容器把 `XDG_CONFIG_HOME`、`XDG_STATE_HOME` 和 `XDG_CACHE_HOME` 指向这个卷，宿主机目录不参与，也不会读取或导入日常浏览器的 cookie。CLI cookie 和额外会话快照继续使用现有加密格式，浏览器 profile 由 Chromium 管理。固定容器 hostname 和用户保证停机、重启及重建后可解密。该卷包含敏感登录信息，应按本机凭证保护；加密机制不是对 Docker 管理员的访问隔离。
 
 沙箱启动时运行一个常驻 Chromium，浏览器命令串行复用同一个页面。命令结束只断开控制连接，页面、sessionStorage 和人工验证后的上下文继续保留。另一项浏览器任务运行或等待人工验证时，新任务直接提示忙碌，不会打开第二个窗口。纯 HTTP 查询不占用浏览器锁。
 
-浏览器 profile 位于状态卷的 `desktop-profile/`，完整 cookie 属性另存为加密的 `desktop-session.enc`，用于恢复重启时浏览器丢弃的会话 cookie。CLI 从同一文件内容读取 cookie 记录和版本摘要，退出时加锁检查版本并原子回写，旧浏览器任务不会覆盖期间发生的新登录。显式注入的 cookie 不自动回写 CLI 登录文件。账号不一致时直接报错，要求在沙箱内重新登录。
+浏览器 profile 位于状态卷缓存目录下的 `desktop-profile/`，完整 cookie 属性另存为加密的 `desktop-session.enc`，用于恢复重启时浏览器丢弃的会话 cookie。CLI 从同一文件内容读取 cookie 记录和版本摘要，退出时加锁检查版本并原子回写，旧浏览器任务不会覆盖期间发生的新登录。显式注入的 cookie 不自动回写 CLI 登录文件。账号不一致时直接报错，要求在沙箱内重新登录。
 
 `stop` 会终止容器内浏览器，保留登录态。再次 `start` 使用同一容器和卷。升级 CLI 后执行：
 
@@ -68,7 +68,7 @@ gf sandbox stop
 gf sandbox start --rebuild
 ```
 
-镜像从当前安装的 CLI 代码构建，不会退回 PyPI 上的其他版本。`--rebuild` 只替换已停止且由 gf 创建的容器，保留状态卷。首次启动可用 `--port 16081` 选择观察端口；已有容器继续使用原端口，要换端口需先停止并 `start --rebuild --port 16081`。
+镜像从当前安装的 CLI 代码构建，不会退回 PyPI 上的其他版本。`--rebuild` 只替换已停止且由 gf 创建的容器，保留状态卷。旧版本把文件直接放在卷根，现在的布局是 `/gf-state` 下的 `config`、`state`、`cache` 三个目录。旧文件不再读取，沙箱内需要重新登录一次。首次启动可用 `--port 16081` 选择观察端口；已有容器继续使用原端口，要换端口需先停止并 `start --rebuild --port 16081`。
 
 排查桌面启动问题可用 `docker logs goofish-sandbox`，以及 `docker exec goofish-sandbox cat /tmp/xvfb.log /tmp/browser.log /tmp/novnc.log`。沙箱使用 Docker init 回收浏览器子进程。停止后宿主机没有沙箱浏览器窗口或鼠标键盘操作。
 

@@ -10,7 +10,7 @@
    - `GOOFISH_CHROME_CHANNEL=chromium`：用 Playwright 自带的完整 Chromium（headless
      时走 new headless，而非指纹更"裸"的 headless shell）；空串则完全交给 Playwright
      默认；也可填其他 channel，如 `msedge` / `chrome-beta`。
-2. **每次调用独立 profile**（`~/.gf/profiles/chrome-<tmp>/`）：Chrome 一个
+2. **每次调用独立 profile**（`~/.cache/gf/profiles/chrome-<tmp>/`）：Chrome 一个
    `user_data_dir` 同时只能被一个进程打开（`SingletonLock`），固定路径会让用户手动并发
    调用直接 ProfileInUse 起不来。所以每次 tmp 一个
    profile，退出清理——代价是首次启动多几百 ms，收益是天然支持并发。登录态不需要靠
@@ -39,11 +39,12 @@ from typing import Any
 
 from loguru import logger
 
+from gf.core import paths
 from gf.core.cookie_types import CookieRecord
 from gf.core.errors import BrowserDisplayError, BrowserNotFoundError
 from gf.core.session import Session
 
-PROFILES_PARENT = Path.home() / ".gf" / "profiles"
+PROFILES_PARENT = paths.cache_dir() / "profiles"
 
 # 淘系签名链路 cookie（历史上跨 .taobao.com），其余默认落 .goofish.com。
 # 仅用于 legacy flat dict 格式（无 domain 信息时）的窄映射兜底。
@@ -302,7 +303,7 @@ async def local_context(
                 finally:
                     await context.close()
         finally:
-            # 清理 tmp profile。忽略错误（进程被 kill 时残留目录由用户手动清 ~/.gf/profiles/）
+            # 清理 tmp profile。忽略错误（进程被 kill 时残留目录由用户手动清 ~/.cache/gf/profiles/）
             shutil.rmtree(profile_dir, ignore_errors=True)
 
 

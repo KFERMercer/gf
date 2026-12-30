@@ -1,4 +1,4 @@
-"""auth login — 导入闲鱼登录态到 ~/.gf/cookies.json。
+"""auth login — 导入闲鱼登录态到系统配置目录。
 
 默认行为（零参数）：从本机所有已装浏览器中自动探测 → 最低认知负荷。
 支持的浏览器：Chrome / Edge / Brave / Chromium / Opera / OperaGX / Vivaldi
