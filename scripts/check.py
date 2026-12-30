@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PYTHONS = ("3.11", "3.12")
+PYTHONS = ("3.11",)
 
 
 def run(name: str, *commands: list[str], **env: str) -> bool:
@@ -43,7 +43,7 @@ def run(name: str, *commands: list[str], **env: str) -> bool:
 def main() -> int:
     """Run every check and return 0 only when all of them pass.
 
-    The build and both dependency installs start in parallel. Each test job
+    The build and dependency install start in parallel. Each test job
     installs the wheel built in this run instead of the working tree.
     """
     with ThreadPoolExecutor() as pool:

@@ -10,7 +10,7 @@
 - 虚拟环境在 `.venv/`。缺依赖时跑 `uv sync --locked --extra dev`。
 - 数据目录由 `core/paths.py` 交给 platformdirs 决定。Linux 是 `~/.config/gf`、`~/.local/state/gf`、`~/.cache/gf`，macOS 和 Windows 用原生位置。
 - 跑测试：`uv run pytest`。全量约 2 秒。
-- 跑全量检查：`python3 scripts/check.py`。它和 CI、发布流程是同一套，会构建 wheel，装到 Python 3.11 和 3.12 上再测一遍。
+- 跑全量检查：`python3 scripts/check.py`。它和 CI、发布流程是同一套，会构建 wheel，装到 Python 3.11 上再测一遍。
 - lint 配置是 ruff，行宽 100，规则集 `E,F,I,N,UP,B,SIM`。
 
 ## 结构
