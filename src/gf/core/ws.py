@@ -1,14 +1,14 @@
-"""闲鱼 IM WebSocket 运行时。
+"""Goofish IM WebSocket runtime.
 
-协议：LWP（Long-polling WebSocket Protocol，钉钉体系）——JSON 而非 Protobuf。
-端点：wss://wss-goofish.dingtalk.com/
+Speaks LWP, the DingTalk long-polling WebSocket protocol, as JSON rather than
+Protobuf, at wss://wss-goofish.dingtalk.com/.
 
-职责：
-- 连接 + /reg 注册（accessToken 鉴权）
-- 心跳 /!（15s）
-- 下行 ack（code=200 回包，透传 mid/sid/app-key/ua/dt）
-- 上行业务帧：send_msg / list_user_messages / create_chat
-- 收包解密回退（syncPushPackage.data[].data → json 或 msgpack）
+Responsibilities:
+- Connect and send `/reg` with accessToken auth
+- Send the `/!` heartbeat every 15 seconds
+- Acknowledge inbound frames with code=200, echoing mid, sid, app-key, ua, dt
+- Send upstream business frames: send_msg, list_user_messages, create_chat
+- Decode push payloads, falling back to msgpack when JSON fails
 """
 from __future__ import annotations
 
@@ -62,13 +62,14 @@ def _handshake_headers(session: Session) -> dict[str, str]:
 
 @asynccontextmanager
 async def connect(session: Session) -> AsyncIterator[ClientConnection]:
-    """建立 WebSocket 连接（未 reg）。外层自己 reg + heartbeat。"""
+    """Open a WebSocket connection without /reg. The caller registers and runs the heartbeat."""
     async with websockets.connect(
         WS_URL,
         additional_headers=_handshake_headers(session),
-        ping_interval=None,  # 禁用 WS ping，我们走 LWP /! 心跳
+        ping_interval=None,  # LWP runs its own /! heartbeat, so disable the WS ping
         max_size=4 * 1024 * 1024,
-        # 默认积压 16 帧就停止读取：收够数据后关闭时读不到服务端的关闭回应，要白等 10 秒。
+        # A shallow queue stops reading after 16 frames, and closing then misses
+        # the server close reply, so keep a deep queue.
         max_queue=65536,
     ) as ws:
         yield ws
@@ -77,14 +78,15 @@ async def connect(session: Session) -> AsyncIterator[ClientConnection]:
 async def register(
     ws: ClientConnection, session: Session, token: str
 ) -> dict[str, str]:
-    """发送 `/reg` + `/r/SyncStatus/ackDiff`，返回两者的 mid 供调用方校验回包。
+    """Send `/reg` and `/r/SyncStatus/ackDiff`, returning both mids for reply checks.
 
-    发完立即返回：回包由外层 recv 循环消化。校验在 `wait_ready()` 里按返回的
-    mid 进行，而不是放在这里——`register()` 若自己消费回包，会吃掉
-    `list_user_messages()` 赖以触发请求的 `/s/vulcan` 帧。
+    Returns as soon as the frames are written. The caller's receive loop consumes
+    the replies, and `wait_ready()` validates them against the returned mids.
+    Validating here would consume the `/s/vulcan` frame that
+    `list_user_messages()` waits for.
 
-    因此目前只有走 `wait_ready()` 的发送路径会校验握手；
-    `list_user_messages()` 与 `run_forever()` 仍是忽略返回值的 fire-and-forget。
+    Only send paths that call `wait_ready()` check the handshake.
+    `list_user_messages()` and `run_forever()` ignore the return value.
     """
     reg_mid = generate_mid()
     reg = {
@@ -125,7 +127,7 @@ async def register(
 
 
 async def heartbeat_loop(ws: ClientConnection, interval: float = 15.0) -> None:
-    """LWP /! 空心跳，默认 15s 一次。"""
+    """Send an empty LWP `/!` heartbeat every 15 seconds by default."""
     while True:
         try:
             await ws.send(json.dumps({"lwp": "/!", "headers": {"mid": generate_mid()}}))
@@ -136,7 +138,7 @@ async def heartbeat_loop(ws: ClientConnection, interval: float = 15.0) -> None:
 
 
 def build_ack(msg: dict[str, Any]) -> dict[str, Any]:
-    """对下行包回 code=200 ack，透传关键 header。"""
+    """Build a code=200 ack for an inbound frame, echoing the key headers."""
     h = msg.get("headers") or {}
     ack: dict[str, Any] = {
         "code": 200,
@@ -152,10 +154,11 @@ def build_ack(msg: dict[str, Any]) -> dict[str, Any]:
 
 
 async def _recv_json(ws: ClientConnection, *, timeout: float) -> dict[str, Any] | None:
-    """收一帧并解析成 dict。超时或非 JSON 返回 None。"""
+    """Receive one frame and parse it as a dict. Return None on timeout or bad JSON."""
     try:
-        # Python 3.11 的 wait_for 会吞掉与下行帧同时到达的取消，收帧循环因此停不下来
-        # （python/cpython#86296，3.12 修复）；asyncio.timeout 没有这个问题。
+        # On Python 3.11, wait_for can swallow a cancellation that arrives with
+        # an inbound frame, so the receive loop never stops
+        # (python/cpython#86296, fixed in 3.12). asyncio.timeout is unaffected.
         async with asyncio.timeout(timeout):
             raw = await ws.recv()
     except TimeoutError:
@@ -173,18 +176,18 @@ async def wait_ready(
     mids: dict[str, str] | None = None,
     timeout: float = 15.0,
 ) -> bool:
-    """等服务端推 `/s/vulcan`，期间对下行帧回 ack。就绪返回 True。
+    """Wait for the server to push `/s/vulcan`, acknowledging inbound frames.
 
-    `/r/` 请求在 `/s/vulcan` 到达之前发出会被服务端以 `code 400` 拒绝。`/reg`
-    自身返回 200，所以「注册成功」并不代表连接已经可以发请求。
-    `list_user_messages()` 一直是等到 `/s/vulcan` 才发 `/r/` 请求。
+    Returns True when ready. The server rejects `/r/` requests sent before
+    `/s/vulcan` with `code 400`. `/reg` returns 200 on its own, so a successful
+    registration does not mean the connection can send requests yet.
 
-    传入 `register()` 返回的 mids 时顺带校验握手回包：
+    With the mids from `register()`, this also checks the handshake replies:
 
-    * `/reg` 非 200 直接抛错 —— 注册失败后继续发送没有意义。
-    * `ackDiff` 非 200 只记警告 —— 实测它恒为 400（与 `pts` 取值无关），而
-      `collect_session_cids()` 用同样的 ackDiff 也拿 400 却工作正常，sync
-      下推照常到达，因此不作为致命错误。
+    * A non-200 `/reg` raises. Sending after a failed registration is pointless.
+    * A non-200 ackDiff only logs a warning. It returns 400 regardless of the
+      `pts` value, and `collect_session_cids()` works with the same 400 while
+      sync pushes keep arriving, so it is not fatal.
     """
     reg_mid = (mids or {}).get("reg")
     ack_diff_mid = (mids or {}).get("ack_diff")
@@ -215,7 +218,7 @@ async def wait_ready(
 async def recv_ack(
     ws: ClientConnection, mid: str, *, timeout: float = 10.0
 ) -> dict[str, Any] | None:
-    """读取 `mid` 对应的响应帧，期间继续对下行推送回 ack。超时返回 None。"""
+    """Read the frame whose mid matches `mid`, acknowledging other frames. None on timeout."""
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout
     while True:
@@ -234,7 +237,7 @@ async def recv_ack(
 async def send_text(
     ws: ClientConnection, *, myid: str, cid: str, toid: str, text: str
 ) -> str:
-    """发一条文本消息。返回用于追踪的 mid。"""
+    """Send one text message. Return the mid used to track the reply."""
     return await _send_custom(ws, myid=myid, cid=cid, toid=toid, ctype=1, payload={
         "contentType": 1, "text": {"text": text},
     })
@@ -295,7 +298,7 @@ async def _send_custom(
 
 
 async def create_chat(ws: ClientConnection, *, myid: str, toid: str, item_id: str) -> str:
-    """创建/复用单聊会话。返回 mid 供回包配对（若需要）。"""
+    """Create or reuse a single chat conversation. Return the mid for reply matching."""
     mid = generate_mid()
     msg = {
         "lwp": "/r/SingleChatConversation/create",
@@ -315,11 +318,12 @@ async def create_chat(ws: ClientConnection, *, myid: str, toid: str, item_id: st
 
 
 def cid_from_create_ack(ack: dict[str, Any] | None) -> str:
-    """从 `/r/SingleChatConversation/create` 回包里取出真实会话 cid。
+    """Extract the real conversation cid from a `/r/SingleChatConversation/create` reply.
 
-    创建成功时服务端把会话放在 body.singleChatConversation.cid（形如
-    `<masked-cid>@goofish`）。只发 `cid=0` 直接发送会被服务端以 code=500 拒绝，
-    所以新会话必须先拿到这个 cid 再发消息。
+    On success the server returns the conversation at
+    body.singleChatConversation.cid, in the form `<masked-cid>@goofish`.
+    Sending with `cid=0` fails with code 500, so a new conversation must
+    resolve this cid before it can send messages.
     """
     if not isinstance(ack, dict) or ack.get("code") != 200:
         return ""
@@ -355,7 +359,7 @@ def normalize_session_type(value: Any) -> int:
 
 
 def parse_newest_conversation(item: Any) -> dict[str, Any] | None:
-    """解析 `/r/Conversation/listNewest` 返回的单条 `singleChatUserConversation`。"""
+    """Parse one `singleChatUserConversation` entry from `/r/Conversation/listNewest`."""
     if not isinstance(item, dict):
         return None
     sc = item.get("singleChatUserConversation")
@@ -414,24 +418,29 @@ async def collect_session_cids(
     newest_limit: int = 0,
     settle_secs: float | None = None,
 ) -> list[dict[str, Any]]:
-    """连 WS + /reg + ackDiff(pts=0)，收 duration 秒，返回所有发现到的 session cid。
+    """Register on a WS connection and collect every session cid seen over `duration` seconds.
 
-    涵盖三路（复用同一条 WS 连接）：
-    - `/s/vulcan` 里 `operation.sessionInfo`（历史会话激活事件）
-    - `extract_meta_event` 的 `new_msg`（最新未读通知）
-    - 当 `newest_limit > 0` 时，在 `/s/vulcan` 就绪后发起一次有界的
-      `/r/Conversation/listNewest`（`[0, newest_limit]`），补齐手机端最近新聊。
+    Three sources share one connection:
+    - `operation.sessionInfo` in `/s/vulcan` (historical conversation activation)
+    - `new_msg` from `extract_meta_event` (newest unread notification)
+    - With `newest_limit > 0`, one bounded `/r/Conversation/listNewest`
+      (`[0, newest_limit]`) after `/s/vulcan` is ready, to pick up recent
+      mobile chats
 
-    传入 `settle_secs` 时，listNewest 已应答且连续这么久没有新帧就提前结束；
-    积压推送在连接就绪后一次性到达，不必等满 duration。
+    With `settle_secs`, the call ends early once listNewest has answered and no
+    frame has arrived for that long. Backlogged pushes arrive in one burst after
+    the connection is ready, so waiting the full `duration` is unnecessary.
 
-    返回会话标识、类型、商品、消息时间通知和参加者线索。调用方结合当前账号与
-    最近消息页确认身份。itemSellerId 与 squadName 不用于对端身份推断。
+    Returns cid, type, item, last message metadata, and participant hints. The
+    caller confirms identity against the current account and the recent message
+    page. itemSellerId and squadName do not identify the peer.
     """
     token = await asyncio.to_thread(get_access_token, session)
     acc: dict[str, dict[str, Any]] = {}
     newest_mid: str | None = None
-    # 先缓存原始推送帧，收帧结束后统一解码，避免大批积压推送占用收帧时间窗。
+
+    # Buffer raw push frames and decode them after receiving ends, so a large
+    # backlog does not eat the receive window.
     push_frames: list[dict[str, Any]] = []
 
     async with connect(session) as ws:
@@ -478,7 +487,7 @@ async def collect_session_cids(
                 if newest_done and settle_secs is not None:
                     wait = min(wait, settle_secs)
                 try:
-                    # 不用 wait_for，原因见 _recv_json。
+                    # See _recv_json for why wait_for is unsafe here.
                     async with asyncio.timeout(wait):
                         raw = await ws.recv()
                 except TimeoutError:
@@ -550,7 +559,9 @@ async def collect_session_cids(
         for decoded in extract_push_messages(msg):
             if not isinstance(decoded, dict):
                 continue
-            # a) 会话激活事件：{sessionId, chatType, operation:{sessionInfo:{extensions}}}
+
+            # a) Activation event:
+            #    {sessionId, chatType, operation: {sessionInfo: {extensions}}}
             cid = str(decoded.get("sessionId") or "")
             op = decoded.get("operation") or {}
             sess_info = op.get("sessionInfo") if isinstance(op, dict) else None
@@ -577,7 +588,7 @@ async def collect_session_cids(
                 )
                 continue
 
-            # b) new_msg：{"1":"cid@goofish","2":1,"3":msgId,"4":ts}
+            # b) new_msg: {"1":"cid@goofish","2":1,"3":msgId,"4":ts}
             meta = extract_meta_event(decoded)
             if meta and meta.get("event") == "new_msg":
                 cid2 = meta["cid"]
@@ -585,7 +596,6 @@ async def collect_session_cids(
                 entry["last_msg_id"] = meta.get("msg_id", "")
                 entry["last_msg_ts"] = meta.get("ts", "")
 
-    # 统一字段 + 填默认值
     out: list[dict[str, Any]] = []
     for cid, e in acc.items():
         out.append(
@@ -612,14 +622,14 @@ async def list_user_messages(
     limit: int = 0,
     timeout: float = 30.0,
 ) -> list[dict[str, Any]]:
-    """读取历史并保留消息标识与真实时间；limit=0 翻页到底。"""
+    """Read history and keep message ids and real timestamps. A limit of 0 pages to the end."""
     from gf.core.message_history import read_history
 
     return await read_history(session, cid, limit_per_page, limit, timeout)
 
 
 def _decode_one(raw: str) -> dict[str, Any] | None:
-    """三种解码尝试：明文 JSON → base64(JSON) → base64(MessagePack)。"""
+    """Try plain JSON, then base64(JSON), then base64(MessagePack)."""
     if not isinstance(raw, str):
         return None
     try:
@@ -638,9 +648,10 @@ def _decode_one(raw: str) -> dict[str, Any] | None:
 
 
 def extract_push_messages(msg: dict[str, Any]) -> list[dict[str, Any]]:
-    """解析 /s/vulcan 推送包。**一帧可能包含多条 push**（实测 32 条/帧很常见）。
+    """Parse a /s/vulcan push package. A frame carries many pushes; 32 is common.
 
-    三种编码尝试：明文 JSON / base64(JSON) / base64(MessagePack)。任一成功即收录。
+    Tries plain JSON, base64(JSON), then base64(MessagePack), and keeps each
+    payload that decodes.
     """
     try:
         data_list = msg["body"]["syncPushPackage"]["data"]
@@ -659,19 +670,21 @@ def extract_push_messages(msg: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def extract_push_message(msg: dict[str, Any]) -> dict[str, Any] | None:
-    """[deprecated 保留] 只取第一条 —— 新代码请用 extract_push_messages。"""
+    """[deprecated] Return the first payload. Use extract_push_messages instead."""
     batch = extract_push_messages(msg)
     return batch[0] if batch else None
 
 
 def extract_incoming_text(decoded: dict[str, Any]) -> dict[str, Any] | None:
-    """从解码后的推送包里提取一条消息事件。
+    """Extract one message event from a decoded push payload.
 
-    两种格式兼容：
-    - 新 web 端（base64(JSON)）：顶层有 operation.content.contentType + sessionId
-    - 老协议（MessagePack）：message["1"]["10"] 挂 reminder*/sender*/cid
+    Two formats are in use:
+    - Current web client (base64(JSON)): top-level operation.content.contentType
+      and sessionId
+    - Legacy protocol (MessagePack): message["1"]["10"] carries the reminder*,
+      sender*, and cid fields
     """
-    # —— 新格式 ——
+    # Current format
     op = decoded.get("operation") if isinstance(decoded, dict) else None
     if isinstance(op, dict):
         content = op.get("content") or {}
@@ -680,12 +693,13 @@ def extract_incoming_text(decoded: dict[str, Any]) -> dict[str, Any] | None:
         sender = op.get("senderInfo") or {}
         reminder = content.get("reminder") or {}
         cid = str(decoded.get("sessionId") or sess.get("sessionId") or "")
-        # contentType=1 文本；2 图片；8 会话激活；101 是 custom
+
+        # contentType: 1 text, 2 image, 8 conversation activation, 101 custom
         text = ""
         if content_type == 1:
             text = (content.get("text") or {}).get("text", "") or reminder.get("reminderContent", "")
         elif content_type == 101:
-            # custom 包装：data 是 base64(payload)
+            # custom wrapper: data is base64(payload)
             custom = content.get("custom") or {}
             data_b64 = custom.get("data", "")
             if data_b64:
@@ -707,7 +721,7 @@ def extract_incoming_text(decoded: dict[str, Any]) -> dict[str, Any] | None:
             "send_message": text,
         }
 
-    # —— 老格式（MessagePack，嵌套带正文）——
+    # Legacy format (MessagePack, nested payload)
     one = decoded.get("1") if isinstance(decoded, dict) else None
     if isinstance(one, dict):
         node = one.get("10")
@@ -726,12 +740,15 @@ def extract_incoming_text(decoded: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def extract_meta_event(decoded: dict[str, Any]) -> dict[str, Any] | None:
-    """识别 /s/sync 平结构里的元事件：new_msg 通知 / read receipt。
+    """Recognize meta events in the flat /s/sync structure: new_msg and read receipts.
 
-    new_msg 通知（无正文）：{"1":"cid@goofish","2":1,"3":"msgId","4":"ts"}
-    read receipt：         {"1":[msgIds],"2":2,"3":"cid@goofish","4":1,"5":"ts"}
+    new_msg notice (no body):
+        {"1":"cid@goofish","2":1,"3":"msgId","4":"ts"}
+    read receipt:
+        {"1":[msgIds],"2":2,"3":"cid@goofish","4":1,"5":"ts"}
 
-    没识别出来返回 None；调用方再尝试 extract_incoming_text。
+    Returns None when neither matches. The caller then tries
+    extract_incoming_text.
     """
     if not isinstance(decoded, dict):
         return None
@@ -747,7 +764,7 @@ def extract_meta_event(decoded: dict[str, Any]) -> dict[str, Any] | None:
             "ts": str(decoded.get("5", "")),
         }
 
-    # new_msg 轻量通知（cid 在 "1"，msgId 在 "3"）
+    # new_msg lightweight notice (cid in "1", msgId in "3")
     if isinstance(one, str) and one.endswith("@goofish") and two == 1 and isinstance(three, str):
         return {
             "event": "new_msg",
@@ -768,13 +785,15 @@ async def run_forever(
     *,
     refresh_every: float = 600.0,
 ) -> None:
-    """常驻 IM 长连接。每条下行包走 ack，然后丢给 handler。
+    """Keep the IM connection open, acknowledging each inbound frame and passing it on.
 
-    handler(msg, ws) —— msg 是 json.loads 后的原始帧；需要业务自己去 extract_push_message。
-    refresh_every 秒调一次 mtop.taobao.idlemessage.pc.loginuser.get 保活。
+    handler(msg, ws) gets the raw json.loads frame, and the business code calls
+    extract_push_messages itself. Every `refresh_every` seconds the loop calls
+    mtop.taobao.idlemessage.pc.loginuser.get to keep the login alive.
 
-    外层套重连循环：服务端会不定时关连接（观察约每 10~30 分钟一次），
-    捕获 ConnectionClosed 后指数退避重连 + 重新 reg。
+    The server closes the connection roughly every 10 to 30 minutes. The outer
+    reconnect loop catches ConnectionClosed, retries with exponential backoff,
+    and registers again.
     """
     from gf.core.token import refresh_login
 

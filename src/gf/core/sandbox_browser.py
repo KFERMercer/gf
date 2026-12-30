@@ -1,4 +1,5 @@
-"""串行使用沙箱内常驻浏览器，保存真实会话而不重建已验证窗口。"""
+"""Drive the resident sandbox browser one task at a time, and keep the real session instead of
+rebuilding a verified window."""
 
 from __future__ import annotations
 
@@ -36,7 +37,7 @@ def _allowed(cookie: dict) -> bool:
 
 
 def _missing_cookies(saved: list[dict], current: list[dict]) -> list[dict]:
-    # Chrome 自己已持久化的 cookie 优先，不能用旧快照回滚新 token。
+    # Chrome's own persisted cookies win; an old snapshot must not roll back a new token.
     keys = {(c["name"], c["domain"], c["path"]) for c in current}
     return [c for c in saved if _allowed(c) and (c["name"], c["domain"], c["path"]) not in keys]
 
@@ -76,7 +77,7 @@ async def sandbox_page(*, cookies=None, persist_session: bool = True):
     if cookies is None:
         records, original_digest = read_cookie_snapshot(source)
     else:
-        # 外部传入的记录没有磁盘版本来源，不能据此回写 CLI 登录文件。
+        # External records have no on-disk origin; they must not overwrite the CLI file.
         records, original_digest = _coerce_records(cookies), None
     expected_user = _records_to_flat(records).get("unb")
     ROOT.mkdir(parents=True, exist_ok=True)
@@ -132,6 +133,8 @@ async def sandbox_page(*, cookies=None, persist_session: bool = True):
                         logger.warning("沙箱会话保存失败，已保留原登录态；请检查沙箱浏览器状态")
                     else:
                         raise GoofishError("沙箱会话保存失败；请保留窗口并检查状态目录") from exc
-            # 只断开本次 Playwright 连接；浏览器、页面和 sessionStorage 保持运行。
+
+            # Disconnect only this Playwright connection. The browser, pages, and
+            # sessionStorage keep running.
     finally:
         lock.release()

@@ -1,4 +1,7 @@
-"""浏览器实际搜索响应的语义适配，保留标签，未知属性不按位置猜。"""
+"""Normalize the browser's actual search response.
+
+Keep labels, and never guess unknown attributes from their position.
+"""
 from __future__ import annotations
 
 import re

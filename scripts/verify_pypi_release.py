@@ -1,4 +1,7 @@
-"""从 PyPI 安装精确版本，核对工件哈希并验证真实 CLI，不使用账号凭证。"""
+"""Install the exact version from PyPI and check its artifact hashes.
+
+The script runs the real CLI without account credentials.
+"""
 from __future__ import annotations
 
 import argparse

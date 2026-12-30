@@ -1,4 +1,4 @@
-"""命令认证/调用策略枚举（参照 opencli Strategy）。"""
+"""Authentication and invocation strategies for commands."""
 from __future__ import annotations
 
 from enum import StrEnum

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 把 `gf message watch` 的 JSONL 流接到一个自定义回复脚本。
-# 只处理 event=message，其余（read / new_msg）忽略。
+# Connect the JSONL stream from `gf message watch` to a custom reply script.
+# Only event=message is handled. Other events (read, new_msg) are ignored.
 #
-# 用法：./watch_to_autoreply.sh
-# 依赖：jq
+# Usage: ./watch_to_autoreply.sh
+# Requires: jq
 
 set -euo pipefail
 
@@ -18,7 +18,7 @@ gf message watch | while IFS= read -r line; do
 
   echo "[recv] cid=$cid from=$sender($toid): $text" >&2
 
-  # === 你的回复逻辑在这里 ===
+  # === Put your reply logic here ===
   reply="你好 $sender，我稍后回复你。"
 
   gf message send "$cid" "$toid" --text "$reply" >/dev/null

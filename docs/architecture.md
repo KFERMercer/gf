@@ -1,8 +1,6 @@
-# Architecture
+# 架构
 
-> 一句话：**Single Registry → CLI**。加一个新命令只需在 `commands/` 下添一个文件，自动获得入口。
-
-single registry 思路参照 [opencli](https://github.com/jackwener/opencli)。
+gf 只有一个命令注册表。加一个命令只需在 `commands/` 下添一个文件，入口自动生成。这个思路参照 [opencli](https://github.com/jackwener/opencli)。
 
 ## 分层
 
@@ -16,10 +14,10 @@ Registry  core/registry.py：@command(...) 注册中心
 Core 层   core/：签名、会话、mtop 调用、浏览器、WS、限流熔断、输出渲染
 ```
 
-`sandbox/` 不属于 registry：它把整个 CLI 放进 Docker 运行，见[沙箱指南](sandbox.md)。
-当前命令以 `gf list-commands` 为准，各 core 模块的职责见文件头注释。
+`sandbox/` 不属于 registry。它把整个 CLI 放进 Docker 运行，见 [沙箱指南](sandbox.md)。
+当前命令以 `gf list-commands` 为准。各 core 模块的职责见文件头的 docstring。
 
-## 关键设计：`@command` 装饰器
+## 命令注册
 
 每个命令文件长这样：
 
@@ -41,28 +39,36 @@ def get(item_id: str) -> dict:
     ...
 ```
 
-- **namespace + name** → CLI 路径 `gf item get`
-- **columns** → 输出契约（table/csv/md 场景的列顺序）
-- **strategy** → 认证要求（PUBLIC / COOKIE / WS）
-- **write=True** → 写操作元数据；实际写端点必须进入 `write_operation(session, bucket)`
+`@command` 的四个字段各有分工：
 
-## 风控护栏
+- `namespace` 和 `name` 拼出 CLI 路径，这里是 `gf item get`。
+- `columns` 是输出契约，决定 table、csv、md 的列顺序。
+- `strategy` 决定认证要求，取值 `PUBLIC`、`COOKIE`、`WS`。
+- `write=True` 只声明这是写操作。真正的写入必须走 `write_operation(session, bucket)`。
 
-1. **滑动窗口预算**（`core/limiter.py`）：按账号和业务桶计数。发布、修改、擦亮与下架共用 `item.write`，消息用 `message.write`，默认各 1 次/分钟；上传用独立 `media.write`，默认 9 次/分钟。经营预算通过 `GOOFISH_WRITE_RPM` 配置，媒体通过 `GOOFISH_MEDIA_WRITE_RPM` 配置。这是本机预算，不代表平台额度。
-2. **熔断**（`core/guard.py`）：所有写端点先检查账号熔断；命中 `RiskControlError` 后持久化，默认 10 分钟。旧版共享熔断和预算须自然过期。保存失败保留原始风控错误并提示停止写入。
-3. **持久化**（`core/local_state.py`）：稳定锁文件覆盖读、检查和原子替换事务；跨 CLI 进程共享。损坏状态拒绝写入，不静默清零。可通过 `GOOFISH_LIMITER_PATH`、`GOOFISH_GUARD_PATH` 选择隔离状态路径。
-4. **响应识别**：MTop 与上传端点根据真实响应确认成功或拒绝。失败尝试不退预算；结果未知时先回读，不自动重发。
+## 写操作护栏
 
-发布可接受本地图片，也可通过 `images_json` 复用 `media_upload` 的完整收据；`category_json` 和 `location_json` 接收相应工具返回的已确认 DTO。准备或提交失败保留收据与准备信息，分别报告 `not_submitted`、`submission_rejected` 或 `submission_unknown`。返回商品 ID 代表 `accepted`，详情与商品列表回读负责确认实际保存。
+写操作有四道护栏。
 
-搜索观察网页实际发出的搜索响应，按 `keyword/pageNumber` 与请求发起代次关联；分页前清除上一页状态，忽略迟到响应。只有平台控制字段确认的查询结果进入 `items`；无命中时网页的推荐卡片单独识别。未标明语义的标签保留在 `labels`，品牌、成色等未知属性返回 null，卖家昵称与地域分开。翻页失败保留部分结果，CLI 非零退出并保留数据和错误。
+1. **滑动窗口预算**（`core/limiter.py`）：按账号和业务桶计数。发布、修改、擦亮和下架共用 `item.write`，消息用 `message.write`，两者默认各 1 次/分钟。上传用独立的 `media.write`，默认 9 次/分钟。经营预算通过 `GOOFISH_WRITE_RPM` 配置，媒体预算通过 `GOOFISH_MEDIA_WRITE_RPM` 配置。这是本机预算，不代表平台额度。
+2. **熔断**（`core/guard.py`）：所有写端点先检查账号是否处于熔断状态。命中 `RiskControlError` 后状态落盘，默认冷却 10 分钟。旧版共享熔断和预算须自然过期。保存失败时保留原始风控错误，并提示停止写入。
+3. **持久化**（`core/local_state.py`）：稳定锁文件覆盖读、检查和原子替换事务，跨 CLI 进程共享。状态损坏时拒绝写入，不静默清零。可以用 `GOOFISH_LIMITER_PATH` 和 `GOOFISH_GUARD_PATH` 把状态指向隔离路径。
+4. **响应确认**：MTop 和上传端点都按真实响应判断成功或拒绝。失败尝试不退预算。结果未知时先回读，不自动重发。
 
-商品详情使用 `itemDO/sellerDO`，不使用埋点推测价格和状态；价格 0 和状态码 0 保留，`defaultPrice` 布尔值只表达议价类型。分类模型分数只从选中分类或分类卡的复合身份获取，不把其他属性分数当置信度，也不把缺失分数当 0。
+## 命令行为契约
 
-`item view` 的本机与沙箱路径共用 `read_item_page`：导航前注册目标请求观察器，校验接口、请求商品 ID、业务状态和响应商品 ID，再抽取字段。导航与响应等待共用默认 20 秒的截止时间，不用固定等待或页面内异步 SDK 调用取数。SDK 刷新 token 的中间响应、导航取消的响应体读取可等待后续自然响应，但不会延长截止时间或主动补发请求；会话过期、风控和业务拒绝仍是终止结果。响应按完成顺序排队，后续结果不能覆盖已收到的终止错误。退出时移除监听器并取消未完成读取。沙箱人工验证命令显式允许在同一页面继续等待用户操作。本机 `item get` 的直签 HTTP 路径保持不变。
+下面是几个跨平台差异较大的命令，把当前行为约定写在这里，改代码前先读。
+
+**发布**：发布接受本地图片，也接受通过 `images_json` 传入的 `media_upload` 完整收据。`category_json` 和 `location_json` 接收对应工具返回的已确认 DTO。准备或提交失败时保留收据和准备信息，并分别报告 `not_submitted`、`submission_rejected` 或 `submission_unknown`。返回商品 ID 表示平台已接受（`accepted`）。是否真的保存成功，要由详情和商品列表回读确认。
+
+**搜索**：搜索读取网页实际发出的搜索响应，按 `keyword/pageNumber` 和请求发起代次关联。翻页前清除上一页状态，忽略迟到响应。只有平台控制字段确认的查询结果才进入 `items`，无命中时网页的推荐卡片单独识别。未标明语义的标签保留在 `labels`。品牌、成色这类未知属性返回 `null`，卖家昵称和地域分开返回。翻页失败时保留部分结果，CLI 非零退出，数据和错误一起返回。
+
+**商品详情**：详情只读 `itemDO/sellerDO`，不用埋点字段推测价格和状态。价格 0 和状态码 0 原样保留。`defaultPrice` 布尔值只表达议价类型。分类模型分数只从选中分类或分类卡的复合身份获取，不把其他属性分数当置信度，也不把缺失分数当 0。
+
+**item view**：本机和沙箱路径共用 `read_item_page`。导航前注册目标请求观察器，校验接口、请求商品 ID、业务状态和响应商品 ID，然后才抽字段。导航和响应等待共用默认 20 秒的截止时间，不用固定等待，也不在页面上下文里调异步 SDK 取数。SDK 刷新 token 的中间响应、导航取消导致的响应体读取，可以等页面后续的自然响应，但不延长截止时间，也不主动补发请求。会话过期、风控和业务拒绝仍是终止结果。响应按完成顺序排队，后到的结果不能覆盖已收到的终止错误。退出时移除监听器，并取消未完成的读取。沙箱的人工验证命令显式允许在同一页面继续等待用户操作。本机 `item get` 的直签 HTTP 路径不变。
 
 ## 实现要点
 
-- **`t` 毫秒位**：`int(time.time() * 1000)` 取真实毫秒（避免 `int(time.time()) * 1000` 把末三位抹成 000 的精度陷阱）
-- **默认地址**：优先 `selectedPoi`，缺失时使用第一个常用地址；发布使用返回的 `selected` DTO，显式地址通过 `location_json` 提供。
-- **风控识别**：扫描响应体关键字（`RGV587_ERROR` / `punish` / `FAIL_SYS_USER_VALIDATE`），命中即熔断
+- **`t` 取真实毫秒**：写 `int(time.time() * 1000)`。写成 `int(time.time()) * 1000` 会把末三位抹成 000。
+- **默认地址**：优先用 `selectedPoi`，缺失时用第一个常用地址。发布使用返回的 `selected` DTO，显式地址通过 `location_json` 提供。
+- **风控识别**：扫描响应体关键字，命中 `RGV587_ERROR`、`punish` 或 `FAIL_SYS_USER_VALIDATE` 即熔断。

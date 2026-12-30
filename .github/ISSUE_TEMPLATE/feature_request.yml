@@ -1,5 +1,5 @@
 name: Feature request
-description: 提个新功能 / 新命令
+description: 提一个新功能或新命令
 labels: [enhancement]
 body:
   - type: textarea
@@ -12,7 +12,7 @@ body:
   - type: textarea
     id: proposal
     attributes:
-      label: 想要的接口 / 命令
+      label: 想要的接口或命令
       placeholder: |
         `gf item list --status selling`
         返回：[{itemId, title, price, updatedAt}]

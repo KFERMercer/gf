@@ -5,7 +5,7 @@ for base in "${XDG_CONFIG_HOME:-$HOME/.config}" "${XDG_STATE_HOME:-$HOME/.local/
     mkdir -p "$base/gf"
     chmod 700 "$base/gf"
 done
-# 显示器仅属于此容器；异常停止后不得让旧锁阻止重启。
+# The display is local to this container. Stale locks must not block a restart.
 rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
 children=()
 cleanup() {
@@ -25,7 +25,8 @@ done
 xdpyinfo -display :1 >/dev/null
 fluxbox >/tmp/fluxbox.log 2>&1 &
 children+=("$!")
-# 此处仅在容器启动时执行，清理异常停止留下的 Chrome 进程锁，不删除 profile。
+# Chrome leaves singleton locks behind after an abnormal stop. Clear them, but
+# keep the profile, which holds the login state.
 rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/gf/desktop-profile/SingletonLock" \
     "${XDG_CACHE_HOME:-$HOME/.cache}/gf/desktop-profile/SingletonCookie" \
     "${XDG_CACHE_HOME:-$HOME/.cache}/gf/desktop-profile/SingletonSocket"

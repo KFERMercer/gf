@@ -1,4 +1,6 @@
-"""消息：发送确认、历史翻页、会话列表与推送解码，全部连真实的本地 WebSocket 服务。"""
+"""Messages: send confirmation, history paging, chat lists, and push decoding,
+all over a real local WebSocket server.
+"""
 from __future__ import annotations
 
 import asyncio
@@ -30,7 +32,7 @@ SESSIONS = "mtop.taobao.idlemessage.pc.session.sync"
 
 @pytest.fixture(autouse=True)
 def short_waits(monkeypatch):
-    """服务端不应答时的等待压到毫秒级；正常路径不受影响。"""
+    """Cut waits down to milliseconds when the server stays silent. The happy path is unchanged."""
     monkeypatch.setitem(ws.recv_ack.__kwdefaults__, "timeout", 0.1)
     monkeypatch.setitem(ws.wait_ready.__kwdefaults__, "timeout", 0.1)
     monkeypatch.setattr(message_history, "_REJECT_BACKOFF", 0)
@@ -47,7 +49,7 @@ def push(*items):
 
 
 def message(mid, at, content, sender="u2", nick="买家", kind=1):
-    """消息页里的一条记录：正文是 base64 包着的 JSON。"""
+    """One record from a message page. The body is base64-wrapped JSON."""
     return {"message": {"messageId": mid, "createAt": at, "sender": {"uid": f"{sender}@goofish"},
                         "receivers": ["u1@goofish"], "content": {"custom": {"data": b64(content)}},
                         "extension": {"sessionType": kind, "senderUserId": sender, "reminderTitle": nick}}}
@@ -61,7 +63,7 @@ def page(*models, cursor=None):
     return {"userMessageModels": list(models), "hasMore": int(cursor is not None), "nextCursor": cursor}
 
 
-# ---------- 发送 ----------
+# ---------- Send ----------
 
 
 def test_message_is_sent_after_ready_and_confirmed_by_its_own_reply(im):
@@ -73,7 +75,7 @@ def test_message_is_sent_after_ready_and_confirmed_by_its_own_reply(im):
     content, receivers = frame["body"]
     assert (content["cid"], receivers["actualReceivers"]) == ("c1@goofish", ["u2@goofish", "u1@goofish"])
     assert json.loads(base64.b64decode(content["content"]["custom"]["data"])) == words("你好")
-    # 就绪通知到达前的请求会被线上拒绝。
+    # The live server rejects requests sent before the ready notification.
     ready = next(i for i, f in enumerate(im.frames) if f["headers"]["mid"] == "ready")
     assert ready < im.frames.index(frame)
     assert im.sent("/reg")[0]["headers"]["token"] == "im-token"
@@ -88,7 +90,7 @@ def test_unconfirmed_send_is_never_reported_as_success(im, reply):
     im.on(SEND, reply)
     with pytest.raises((GoofishError, ConnectionClosed)):
         send("c1", "u2", "你好")
-    assert len(im.sent(SEND)) == 1   # 不自动重发，避免对方收到两遍
+    assert len(im.sent(SEND)) == 1   # Never resend automatically, or the peer gets it twice.
 
 
 @pytest.mark.parametrize(("lwp", "reply"), [
@@ -116,7 +118,7 @@ def test_first_message_goes_to_the_newly_created_chat(im):
     assert json.loads(base64.b64decode(content["content"]["custom"]["data"]))["image"]["pics"][0]["height"] == 2
 
 
-# ---------- 历史 ----------
+# ---------- History ----------
 
 
 def test_history_walks_every_page_and_reads_each_kind_of_message(im):
@@ -137,7 +139,8 @@ def test_history_walks_every_page_and_reads_each_kind_of_message(im):
 @pytest.mark.parametrize("reply", [
     lambda f: [ok(f, code=400)],
     lambda f: [ok(f, {})],
-    lambda f: [ok(f, page(message("m", 1, words("x")), cursor=f["body"][2]))],   # 游标原地不动
+    # The cursor does not move.
+    lambda f: [ok(f, page(message("m", 1, words("x")), cursor=f["body"][2]))],
     lambda f: [ok(f, page(cursor=5))],
     lambda f: None,
 ], ids=["rejected", "malformed", "stuck-cursor", "empty-page", "disconnected"])
@@ -148,18 +151,22 @@ def test_incomplete_history_is_an_error_not_a_short_list(im, reply):
 
 
 def test_command_returns_at_once_when_pushes_arrive_with_the_last_reply(im):
-    """默认积压 16 帧就暂停读取，关闭时读不到服务端的回应，曾让命令白等 10 秒。"""
+    """The client pauses reading once 16 frames are buffered.
+
+    On close it then misses the server reply, so the command used to wait out
+    the full timeout.
+    """
     im.on(PAGE, lambda f: [ok(f, page(message("m1", 1, words("在吗")))), *[push()] * 20])
     started = time.monotonic()
     assert len(history("c1")) == 1
     assert time.monotonic() - started < 2
 
 
-# ---------- 会话列表 ----------
+# ---------- Chat list ----------
 
 
 def conversation(cid, **extra):
-    """手机端最近会话。"""
+    """A recent conversation from the phone client."""
     return {"singleChatUserConversation": {"cid": f"{cid}@goofish", "redPoint": 2, "modifyTime": 5, "lastMessage": {"message": {
         "messageId": f"m-{cid}", "extension": {"sessionType": "1", "senderUserId": "u2",
                                                 "reminderUrl": "fleamarket://message_chat?itemId=77&peerUserId=u2"}}}, **extra}}
@@ -204,14 +211,17 @@ def test_chat_list_survives_losing_the_live_connection(im, gateway):
     assert {e["stage"] for e in result["metadata_errors"]} >= {"recent_message"}
 
 
-# ---------- 会话摘要的并发读取 ----------
+# ---------- Concurrent reading of chat summaries ----------
 
 
 CIDS = [f"c{i}" for i in range(12)]
 
 
 def recent(account, cids=CIDS):
-    """返回结果与耗时。总超时给足，收尾变慢能直接看出来。"""
+    """Return the results and the elapsed time.
+
+    The total timeout is generous, so a slow shutdown shows up directly.
+    """
     started = time.monotonic()
     histories, errors = asyncio.run(message_history.recent_messages(account, cids, timeout=8))
     return histories, errors, time.monotonic() - started
@@ -225,7 +235,7 @@ def test_out_of_order_replies_reach_the_right_chat(im, account):
     waiting = []
 
     def shuffle(frame):
-        """攒够在途上限再倒序应答。"""
+        """Answer in reverse order once the in-flight limit is reached."""
         waiting.append(frame)
         if len(waiting) < 3:
             return []
@@ -239,7 +249,11 @@ def test_out_of_order_replies_reach_the_right_chat(im, account):
 
 
 def test_reading_chats_ends_at_once_even_while_pushes_keep_arriving(im, account):
-    """3.11 的 wait_for 会吞掉与推送同时到达的取消，曾让这里等满总超时。"""
+    """The client must stop reading as soon as the last reply arrives.
+
+    Pushes that arrive together with the final reply used to keep it busy until
+    the total timeout.
+    """
     im.on(PAGE, lambda f: [reply_with_own_id(f), *[push()] * 100])
     histories, errors, elapsed = recent(account)
     assert (len(histories), errors) == (len(CIDS), {})
@@ -248,7 +262,10 @@ def test_reading_chats_ends_at_once_even_while_pushes_keep_arriving(im, account)
 
 def test_disconnect_fails_fast_and_keeps_finished_chats(im, account):
     def drop_the_last_batch(frame):
-        """最后 3 个请求都已发出、都没应答时断开：没有后续发送能替它们发现断线。"""
+        """Drop the connection with the last three requests in flight and unanswered.
+
+        No later send can discover the disconnect for them.
+        """
         count = len(im.sent(PAGE))
         return [reply_with_own_id(frame)] if count <= 9 else [] if count < 12 else None
 
@@ -260,7 +277,11 @@ def test_disconnect_fails_fast_and_keeps_finished_chats(im, account):
 
 
 async def test_reading_the_chat_list_can_be_cancelled_as_a_push_arrives(im, account, monkeypatch):
-    """3.11 的 wait_for 会吞掉与推送同时到达的取消，之后要等满整个时长。"""
+    """Cancelling the chat list read must take effect when a push arrives.
+
+    A cancellation that races with an incoming push used to be swallowed, so the
+    read waited out the whole duration.
+    """
     received = asyncio.Event()
     recv = ws.ClientConnection.recv
 
@@ -271,7 +292,7 @@ async def test_reading_the_chat_list_can_be_cancelled_as_a_push_arrives(im, acco
 
     monkeypatch.setattr(ws.ClientConnection, "recv", recv_then_signal)
     task = asyncio.create_task(ws.collect_session_cids(account, duration=5))
-    await received.wait()   # 帧已取出，但收帧循环还没被唤醒
+    await received.wait()   # The frame is out, but the receive loop is not awake yet.
     task.cancel()
     await asyncio.wait({task}, timeout=1)
     assert task.cancelled()
@@ -294,13 +315,13 @@ def test_rate_limited_chats_are_retried_once_then_left_alone(im, account, reject
     assert "c0" in histories
 
 
-# ---------- 推送与协议编码 ----------
+# ---------- Pushes and protocol encoding ----------
 
 
 def test_watch_prints_each_event_once_in_any_encoding(im, capsys, monkeypatch):
     text = {"sessionId": "c1", "operation": {"content": {**words("可以砍价吗"), "reminder": {"reminderTitle": "小李"}}, "senderInfo": {"senderUserId": "u2"}}}
     wrapped = {"sessionId": "c1", "operation": {"content": {"contentType": 101, "custom": {"data": b64(words("hi"))}}, "senderInfo": {"senderUserId": "u2"}}}
-    # {"1": {"2": "c2@goofish", "10": {"reminderContent": "旧"}}} 的 MessagePack
+    # MessagePack for {"1": {"2": "c2@goofish", "10": {"reminderContent": "旧"}}}
     legacy = bytes.fromhex("81a13182a132aa") + b"c2@goofish" + bytes.fromhex("a2313081af") + b"reminderContent" + bytes.fromhex("a3") + "旧".encode()
     read = {"1": ["m1"], "2": 2, "3": "c1@goofish", "4": 1, "5": "9"}
     im.on("/reg", lambda f: [push(b64(text), json.dumps(wrapped), b64(legacy), json.dumps(read), "!broken"),
@@ -324,7 +345,7 @@ def test_signature_matches_the_web_client():
 
 
 def test_message_ids_stay_unique_within_one_millisecond():
-    """撞号会让回包配错请求。"""
+    """A collision pairs a reply with the wrong request."""
     mids = [generate_mid() for _ in range(2000)]
     assert len({m[:-2][-13:] for m in mids}) == len(mids)
     assert all(re.fullmatch(r"\d{14,16} 0", m) for m in mids)
@@ -332,7 +353,8 @@ def test_message_ids_stay_unique_within_one_millisecond():
 
 
 @pytest.mark.parametrize(("packed", "expected"), [
-    # 期望值取自网页端 JS 的实际输出：64 位整数转字符串，整数值的浮点数变整数。
+    # Expected values come from the web client JS. 64-bit integers become
+    # strings, and whole-number floats become integers.
     ("84a131cf0000019ba0000000a132ce00000005a133ffa134cb3ff0000000000000", {"1": "1767915913216", "2": 5, "3": -1, "4": 1}),
     ("8201c3029201c0", {"1": True, "2": [1, None]}),
     ("82a16bcb7ff8000000000000a16ed3ffffffffffffffff", {"k": None, "n": "-1"}),

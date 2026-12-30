@@ -1,4 +1,7 @@
-"""数据目录按系统约定解析。Linux 走 XDG，其它系统交给 platformdirs 决定。"""
+"""Data directories follow the platform convention.
+
+Linux uses XDG. Other platforms defer to platformdirs.
+"""
 from __future__ import annotations
 
 import sys
@@ -21,7 +24,8 @@ def test_xdg_directories(monkeypatch, tmp_path, variable, resolve, relative):
     monkeypatch.setenv(variable, str(tmp_path / "custom"))
     assert resolve() == tmp_path / "custom" / "gf"
 
-    # 相对路径按规范忽略，不能让凭据写进当前工作目录。
+    # The spec ignores relative paths. Credentials must not land in the working
+    # directory.
     monkeypatch.setenv(variable, "relative")
     assert resolve() == tmp_path / relative
 

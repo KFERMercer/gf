@@ -1,4 +1,6 @@
-"""商品：发布、修改、擦亮、下架、列表，以及保护账号的写操作护栏。"""
+"""Items: publish, update, polish, delete, list, and the write guards that
+protect the account.
+"""
 from __future__ import annotations
 
 import json
@@ -42,7 +44,10 @@ def uploaded(name="a"):
 
 
 def categories(*candidates, predict=None, properties=()):
-    """类目推荐响应：结构取自真实返回，候选依次为 (名称, 频道类目, 淘宝类目, 是否选中)。"""
+    """Build a category recommendation response in the shape of the real one.
+
+    Each candidate is (name, channel category, Taobao category, selected).
+    """
     values = [{"catName": n, "catId": "1", "channelCatId": c, "tbCatId": t, "isClicked": str(int(on)), "score": 0.9}
               for n, c, t, on in candidates]
     return {"categoryPredictResult": predict or {}, "cardList": [
@@ -64,7 +69,7 @@ CONDITION = label("9", "成色", "8", "全新")
 
 
 def detail(**overrides):
-    """编辑页返回的商品全量数据。"""
+    """The full item payload that the edit page returns."""
     return {"itemId": "123", "itemStatus": "0", "quantity": "1",
             "itemTextDTO": {"title": "旧标题", "desc": "正文", "titleDescSeparate": "true"},
             "itemPriceDTO": {"priceInCent": "8000", "origPriceInCent": "0"},
@@ -85,7 +90,7 @@ def photos(tmp_path):
 
 @pytest.fixture
 def shop(account, gateway):
-    """一切正常的平台。"""
+    """A platform where everything succeeds."""
     gateway.on("upload", uploaded("a"), uploaded("b"))
     gateway.on(RECOMMEND, categories(("键盘", "20", "300", True)))
     gateway.on(ADDRESS, {"commonAddresses": [{"divisionId": 110105, "prov": "北京", "longitude": "116.4", "latitude": "39.9"}]})
@@ -96,7 +101,7 @@ def shop(account, gateway):
     return gateway
 
 
-# ---------- 发布 ----------
+# ---------- Publish ----------
 
 
 @pytest.mark.parametrize(("price", "cents"), [(1999, "199900"), (0.29, "29"), (19.99, "1999"), (80.01, "8001")])
@@ -104,7 +109,8 @@ def test_publish_submits_exactly_what_the_seller_entered(shop, photos, price, ce
     result = publish("标题", "第一句。第二句。", photos, price=price, original_price=price, delivery="包邮")
     assert (result["item_id"], result["requires_readback"]) == ("123", True)
     [item] = shop.sent(PUBLISH)
-    # 设为 False 时平台按句号拆描述并丢弃标题。
+    # With False, the platform splits the description at full stops and drops
+    # the title.
     assert item["itemTextDTO"] == {"title": "标题", "desc": "第一句。第二句。", "titleDescSeparate": True}
     assert item["itemPriceDTO"] == {"priceInCent": cents, "origPriceInCent": cents}
     assert item["itemPostFeeDTO"]["canFreeShipping"] is True
@@ -130,7 +136,8 @@ def test_flat_postage_is_charged_to_the_buyer_in_cents(shop, photos):
 
 
 @pytest.mark.parametrize(("reply", "status"), [
-    (requests.ConnectionError("reset"), "submission_unknown"),   # 可能已发布，自动重试会重复上架
+    # A dropped connection may already have published the item, so no retry.
+    (requests.ConnectionError("reset"), "submission_unknown"),
     ({}, "submission_unknown"),
     ("FAIL_BIZ::参数错误", "submission_rejected"),
 ])
@@ -140,7 +147,7 @@ def test_failed_publish_says_whether_the_item_may_already_exist(shop, photos, re
         publish("标题", "描述", photos, price=1)
     assert caught.value.data["status"] == status
     assert caught.value.data["requires_readback"] is (status == "submission_unknown")
-    assert len(caught.value.data["images"]) == 2   # 已上传的图片可直接复用
+    assert len(caught.value.data["images"]) == 2   # Uploaded images can be reused.
 
 
 def test_failure_before_submit_is_reported_as_not_submitted(shop, photos):
@@ -166,13 +173,13 @@ def test_invalid_publish_input_is_rejected_before_any_request(account, gateway, 
     assert not gateway.calls
 
 
-# ---------- 类目 ----------
+# ---------- Category ----------
 
 
 @pytest.mark.parametrize(("response", "expected"), [
-    # 虚拟类目没有淘宝类目，预测结果里也不带类目字段。
+    # A virtual category has no Taobao category, and the prediction omits it too.
     (categories(("电子资料", "21", None, True), ("其他", "22", None, False)), ("电子资料", "21", "", 0.9)),
-    # 用户选中的候选优先于模型预测。
+    # A candidate selected by the user wins over the model prediction.
     (categories(("键盘", "20", "300", False), ("键鼠套装", "23", "301", True),
                 predict={"catId": "1", "catName": "键盘", "channelCatId": "20", "tbCatId": "300", "confidence": 0.5}), ("键鼠套装", "23", "301", 0.5)),
     (categories(predict={"catId": "1", "catName": "键盘", "channelCatId": "20", "tbCatId": "300"}), ("键盘", "20", "300", None)),
@@ -196,7 +203,7 @@ def test_publishing_stops_when_no_category_is_identified(shop, photos):
     assert not shop.sent(PUBLISH)
 
 
-# ---------- 修改 ----------
+# ---------- Update ----------
 
 
 @pytest.mark.parametrize(("change", "field", "expected"), [
@@ -208,7 +215,8 @@ def test_update_changes_only_the_requested_field(shop, change, field, expected):
     [sent] = shop.sent(EDIT)
     assert sent[field] == expected
     assert {k: sent[k] for k in detail() if k != field} == {k: v for k, v in detail().items() if k != field}
-    assert sent["publishScene"] == "pcMainPublish"   # PC 编辑页提交时会补的场景字段
+    # The PC edit page adds this scene field on submit.
+    assert sent["publishScene"] == "pcMainPublish"
 
 
 def test_update_reports_every_old_and_new_value(shop, photos):
@@ -232,7 +240,11 @@ PICTURE = {"type": "Image", "properties": {"url": "https://img.alicdn.com/i.png"
 
 
 def test_new_title_keeps_the_body_when_the_title_is_embedded(shop):
-    """部分商品把标题写在描述首行；改标题时正文的空行、图片都不能动。"""
+    """Some items repeat the title on the first line of the description.
+
+    Changing the title must leave the body, its blank lines, and its images
+    alone.
+    """
     rich = {"version": "1.0", "children": [element(text("旧标题")), element(PICTURE, text("第一行"))]}
     shop.on(DETAIL_API, detail(itemTextDTO={"title": "旧标题", "desc": "旧标题\n\n第一行\n\n", "titleDescSeparate": "false",
                                             "richTextDesc": json.dumps(rich)}))
@@ -268,14 +280,14 @@ def test_new_images_keep_their_order_and_the_first_is_the_cover(shop, photos, co
 
 @pytest.mark.parametrize("status", ["1", "-2", None])
 def test_items_not_on_sale_are_never_written(shop, photos, status):
-    """编辑已下架商品会让它重新上架；擦亮则白白消耗当日额度。"""
+    """Editing a delisted item relists it, and polishing spends the daily quota."""
     shop.on(DETAIL_API, detail(itemStatus=status))
     for write in (lambda: update("123", price=1, images=photos), lambda: polish("123")):
         with pytest.raises(GoofishError, match="在售"):
             write()
     assert set(shop.apis) == {DETAIL_API}
     shop.on(DETAIL_API, detail())
-    polish("123")   # 被拒的尝试没有占用写预算
+    polish("123")   # A rejected attempt does not spend the write budget.
 
 
 def test_service_items_fall_back_to_the_general_edit_api(shop):
@@ -301,7 +313,7 @@ def test_invalid_update_input_is_rejected_before_any_request(account, gateway, b
     assert not gateway.calls
 
 
-# ---------- 属性 ----------
+# ---------- Attributes ----------
 
 
 OPTIONS = json.dumps({"ok": True, "data": {"raw": {"data": categories(("散热器", "20", "300", True), properties=[BRAND])}}})
@@ -323,9 +335,9 @@ def test_clearing_attributes_can_keep_a_current_one_by_name(shop):
 @pytest.mark.parametrize(("attr", "source"), [
     (["品牌=未知"], OPTIONS), (["9:999"], OPTIONS), (["1:2", "1:3"], OPTIONS),
     (["品牌=雅浚"], ""),
-    # 同名属性有歧义
+    # Ambiguous attribute with a duplicate name.
     (["品牌=雅浚"], json.dumps(categories(("散热器", "20", "", True), properties=[BRAND, {"cardData": {**BRAND["cardData"], "propertyId": 5}}]))),
-    # 推荐结果属于别的类目
+    # The recommendation belongs to another category.
     (["1:2"], json.dumps(categories(("键盘", "99", "", True), properties=[BRAND]))),
     (None, json.dumps({"channel_cat_id": "99"})), (None, json.dumps({"channel_cat_id": "20", "cat_id": "9"})),
 ])
@@ -348,7 +360,7 @@ def test_polish_rejects_malformed_item_ids(account, gateway, item_id):
     assert not gateway.calls
 
 
-# ---------- 预演与护栏 ----------
+# ---------- Dry runs and guards ----------
 
 
 def test_dry_runs_never_touch_the_account(gateway, photos):
@@ -382,7 +394,7 @@ def test_every_write_shares_one_budget(shop, photos, write):
         delete("123")
     with pytest.raises(RateLimitedError):
         update("123", images=photos)
-    assert shop.apis[before:] == [DETAIL_API]   # 被限流时不白传图片
+    assert shop.apis[before:] == [DETAIL_API]   # No image upload while rate limited.
 
 
 def test_budget_follows_the_configured_rate(shop, monkeypatch):
@@ -403,7 +415,7 @@ def test_risk_control_stops_all_writes_until_reset(shop, monkeypatch, home):
     with pytest.raises(RiskControlError, match="熔断"):
         delete("123")
     assert len(shop.calls) == before
-    # 熔断只针对这个账号
+    # The circuit breaker is per account.
     session_mod.write_cookies_json(home / "cookies.json", {"unb": "u2", "_m_h5_tk": "tk_1"})
     delete("123")
     session_mod.write_cookies_json(home / "cookies.json", {"unb": "u1", "_m_h5_tk": "tk_1"})
@@ -420,7 +432,7 @@ def test_corrupt_guard_state_blocks_writes_instead_of_resetting(shop, state_home
     assert (state_home / "limiter.json").read_text() == state
 
 
-# ---------- 图片与列表 ----------
+# ---------- Images and list ----------
 
 
 def test_sideways_photos_are_uploaded_upright(shop, tmp_path):
@@ -458,7 +470,7 @@ def test_item_list_walks_pages_without_duplicates(shop):
     shop.on("mtop.idle.web.xyh.item.list",
             {"topItem": card(1), "cardList": [card(1), card(2, **tags)], "nextPage": True},
             {"cardList": [card(2), card(3, itemStatus=1)], "nextPage": True},
-            {"cardList": [card(3)], "nextPage": True})   # nextPage 恒真也要能停下
+            {"cardList": [card(3)], "nextPage": True})   # Stop even when nextPage stays true.
     items = list_items()["items"]
     assert [(i["rank"], i["item_id"], i["status"]) for i in items] == [(1, "1", "在售"), (2, "2", "在售"), (3, "3", "已下架")]
     assert (items[1]["price"], items[1]["tags"]) == ("¥9.5", ["2人想要"])

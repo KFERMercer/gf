@@ -1,4 +1,7 @@
-"""商品业务 DTO 适配；埋点字段和默认价格标志不作为商品数据。"""
+"""Normalize item business DTOs.
+
+Tracking fields and the default-price flag are not item data.
+"""
 from __future__ import annotations
 
 from typing import Any

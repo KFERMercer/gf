@@ -1,7 +1,7 @@
-"""message watch — 常驻接收消息，每条解密后以 JSONL 打到 stdout。
+"""Watch incoming messages until interrupted and print each decoded message as JSONL.
 
-不做自动回复；消费者自己拿 JSONL 决策再调 message send。
-Ctrl-C 退出。
+No auto-reply; the consumer reads the JSONL and decides, then calls message send.
+Exit with Ctrl-C.
 """
 
 import asyncio
@@ -32,21 +32,26 @@ def watch() -> dict[str, Any]:
     logger.info(f"[watch] unb={session.unb} tracknick={session.tracknick}")
 
     async def _handler(msg: dict[str, Any], _ws) -> None:
-        # /s/para 是对方"正在输入"状态通知，跳过避免噪音
+
+        # /s/para is the peer's typing-state notice; skip it to avoid noise.
         if msg.get("lwp") == "/s/para":
             return
+
         for decoded in extract_push_messages(msg):
-            # 优先识别元事件（read / new_msg 通知）
+
+            # Prefer meta events (read and new_msg notices).
             meta = extract_meta_event(decoded)
             if meta is not None:
                 sys.stdout.write(json.dumps(meta, ensure_ascii=False) + "\n")
                 sys.stdout.flush()
                 continue
-            # 再尝试嵌套消息正文
+
+            # Otherwise try the nested message body.
             item = extract_incoming_text(decoded)
             if item is None:
                 continue
-            # 真消息：send_message 非空 或 contentType=1
+
+            # A real message has a non-empty send_message or contentType=1.
             if item.get("send_message") or item.get("content_type") == 1:
                 sys.stdout.write(json.dumps(item, ensure_ascii=False) + "\n")
                 sys.stdout.flush()

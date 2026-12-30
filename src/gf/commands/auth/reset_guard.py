@@ -1,4 +1,4 @@
-"""auth reset-guard — 手动解除风控熔断状态。"""
+"""Clear the persisted risk-control circuit breaker state on demand."""
 
 from gf.core import Strategy, command
 from gf.core.guard import reset

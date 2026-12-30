@@ -1,4 +1,7 @@
-"""auth status — 检查登录态是否有效。调用 mtop.taobao.idlemessage.pc.loginuser.get"""
+"""Check whether the stored login state is valid.
+
+Calls mtop.taobao.idlemessage.pc.loginuser.get.
+"""
 
 from typing import Any
 

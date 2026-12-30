@@ -36,7 +36,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# JPEG 上传前按 EXIF 纠正方向；未安装时原样上传。
+# Rotate JPEGs by EXIF orientation before upload. Without it, images upload unchanged.
 images = ["pillow>=13.0"]
 dev = [
   "pytest>=8.0",
@@ -76,5 +76,5 @@ ignore = ["E501"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-# 用例都在毫秒级；跑到 10 秒说明产品代码在干等，按缺陷处理。
+# Tests run in milliseconds. A 10 second test means product code blocks, so treat it as a defect.
 timeout = 10

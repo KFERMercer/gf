@@ -1,6 +1,8 @@
-"""浏览器域：商品详情、搜索、启动与复用、导入登录态、扫码登录。
+"""The browser domain: item detail, search, launch and reuse, importing login
+state, and QR login.
 
-替身只有两处：Playwright 启动的浏览器、浏览器里的闲鱼页面。
+Only two boundaries are fakes: the browser process that Playwright launches and
+the Goofish page inside it.
 """
 from __future__ import annotations
 
@@ -38,7 +40,7 @@ view, search = view_command.view, search_command.search
 runner = CliRunner()
 
 
-# ── 商品详情 ──────────────────────────────────────────────
+# ── Item detail ─────────────────────────────────────
 
 DETAIL = "mtop.taobao.idle.pc.detail"
 
@@ -141,7 +143,7 @@ async def test_verification_is_left_to_the_user_and_ends_at_the_deadline():
         await verify(risk)
 
 
-# ── 搜索 ──────────────────────────────────────────────────
+# ── Search ─────────────────────────────────────────────
 
 SEARCH = "mtop.taobao.idlemtopsearch.pc.search"
 
@@ -158,7 +160,11 @@ def results(*cards, **control):
 
 
 class SearchSite(Tab):
-    """按页应答的搜索页。每一页是商品 ID 列表、失败业务码、原始响应体或浏览器异常。"""
+    """A search results page that answers by page number.
+
+    Each page is a list of item IDs, a failure code, a raw body, or a browser
+    error.
+    """
 
     def __init__(self, *pages, visits=None):
         super().__init__()
@@ -320,7 +326,7 @@ def test_late_response_from_the_previous_page_is_ignored(site):
     assert ids(search("键盘", pages=2)) == ["1", "2"]
 
 
-# ── 启动与复用 ────────────────────────────────────────────
+# ── Launch and reuse ───────────────────────────────────
 
 
 class Context:
@@ -350,7 +356,7 @@ class Context:
 
 
 class Chrome:
-    """代替 Playwright 真正启动的浏览器进程。"""
+    """Stand-in for the browser process that Playwright launches."""
 
     def __init__(self):
         self.launches, self.contexts, self.error = [], [], None
@@ -371,7 +377,7 @@ class Chrome:
 
     @property
     def users(self):
-        """每次启动注入的账号。"""
+        """The account injected at each launch."""
         return [next((c["value"] for c in x.jar if c["name"] == "unb"), None) for x in self.contexts]
 
 
@@ -414,7 +420,8 @@ def test_cookies_keep_their_original_domain_and_path(home, chrome):
     asyncio.run(visit())
     assert {(c["name"], c["value"], c["domain"], c["path"]) for c in chrome.contexts[0].jar} == {
         ("same", "a", ".goofish.com", "/im"), ("same", "b", ".taobao.com", "/"),
-        # 没有来源信息的旧记录：签名链路归淘宝域，其余归闲鱼域。
+        # A record without source information: the signing token belongs to the
+        # Taobao domain, the rest to the Goofish domain.
         ("unb", "v", ".goofish.com", "/"), ("_m_h5_tk", "v", ".taobao.com", "/"), ("cookie2", "v", ".taobao.com", "/"),
     }
 
@@ -472,12 +479,16 @@ def test_linux_uses_a_private_virtual_display_and_stops_it(account, chrome, linu
     assert log.exists()
 
 
-# ── 从本机浏览器导入登录态 ────────────────────────────────
+# ── Importing login state from a local browser ────────────
 
 
 @pytest.fixture
 def installed(monkeypatch):
-    """本机装了哪些浏览器、各自存着哪些 cookie。"""
+    """Choose which browsers are installed and which cookies each stores.
+
+    Each loader raises the exception it is given, which stands in for an
+    unreadable cookie database.
+    """
 
     def install(**browsers):
         module = ModuleType("browser_cookie3")
@@ -525,12 +536,12 @@ def test_failed_import_explains_why(home, installed, name, message):
     assert not (home / "cookies.json").exists()
 
 
-# ── 扫码登录 ──────────────────────────────────────────────
+# ── QR login ──────────────────────────────────────────
 
 
 @pytest.fixture
 def login_page(chrome, instant):
-    """手机确认后，登录页下发 `granted` 里的 cookie。"""
+    """Hand out the cookies in `granted` once the phone confirms."""
     granted = []
 
     class Frame:

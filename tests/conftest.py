@@ -1,6 +1,8 @@
-"""共用边界：临时家目录、闲鱼 HTTP 网关、IM 长连接、浏览器标签页。
+"""Shared test boundaries: a temporary home, the Goofish HTTP gateway, the IM
+socket, and browser tabs.
 
-测试从命令入口进、从网络边界出，中间全部跑真实实现；只有这几处是替身。
+Tests enter through a command and leave through a network boundary, so the
+implementation in between runs for real. Only these boundaries are fakes.
 """
 from __future__ import annotations
 
@@ -14,7 +16,8 @@ from collections import defaultdict
 from contextlib import asynccontextmanager
 from urllib.parse import urlencode
 
-# 默认路径在导入时求值，必须先换掉家目录，测试才碰不到本机真实登录态。
+# Default paths are evaluated at import time, so the home directory must change
+# first. Otherwise tests could touch the real login state on this machine.
 os.environ["HOME"] = tempfile.mkdtemp(prefix="gf-test-")
 
 import pytest
@@ -30,7 +33,10 @@ COOKIES = {"unb": "u1", "_m_h5_tk": "tk_1", "cookie2": "c2", "tracknick": "nick"
 
 @pytest.fixture(autouse=True)
 def home(tmp_path, monkeypatch):
-    """每个用例独立的本机状态；不连外网，不读浏览器。"""
+    """Point every local path at the test temporary directory.
+
+    The test never reaches the network or reads a real browser profile.
+    """
     for name in [n for n in os.environ if n.startswith("GOOFISH_")]:
         monkeypatch.delenv(name)
     monkeypatch.setenv("HOME", str(tmp_path))
@@ -63,7 +69,7 @@ def home(tmp_path, monkeypatch):
 
 @pytest.fixture
 def state_home(tmp_path):
-    """运行时状态目录：限流、熔断、token 缓存。"""
+    """Runtime state directory for the limiter, circuit breaker, and token cache."""
     path = tmp_path / ".local" / "state" / "gf"
     path.mkdir(parents=True)
     return path
@@ -71,15 +77,17 @@ def state_home(tmp_path):
 
 @pytest.fixture
 def account(home):
-    """已登录账号。"""
+    """A logged-in account."""
     session.write_cookies_json(home / "cookies.json", COOKIES)
     return session.Session.load()
 
 
 class Gateway:
-    """按接口名应答的闲鱼网关。最后一个应答会一直重复。
+    """A Goofish gateway that answers by API name. The last reply repeats forever.
 
-    应答写法：dict 是成功数据，str 是失败业务码，(状态码, 正文) 是原始响应，异常表示断网。
+    A dict reply is success data. A str reply is a business failure code. A
+    (status, body) tuple is a raw response. An exception reply simulates a
+    dropped connection.
     """
 
     def __init__(self):
@@ -101,7 +109,8 @@ class Gateway:
             api, body = "upload", files["file"][1].read()
         else:
             api, body = params["api"], json.loads(data["data"])
-            # 独立于产品代码的签名公式：服务端按它验签，拼错任何一段都会被拒。
+            # This signature formula is independent of the product code. The server
+            # checks it, so a wrong segment is rejected.
             h5 = http.cookies.get("_m_h5_tk").split("_")[0]
             expected = hashlib.md5(f"{h5}&{params['t']}&34839810&{data['data']}".encode()).hexdigest()
             assert params["sign"] == expected
@@ -129,16 +138,18 @@ def gateway(monkeypatch):
 
 
 class ImServer:
-    """真实的本地 WebSocket 服务，默认按线上顺序完成握手。
+    """A real local WebSocket server that completes the handshake in production order.
 
-    `on(lwp, fn)`：fn(frame) 返回要下发的帧列表；返回 None 表示直接断开连接。
+    `on(lwp, fn)` registers a handler. It returns the frames to send. Returning
+    None closes the connection.
     """
 
     def __init__(self):
         self.frames: list[dict] = []
         self.handlers = {
             "/reg": lambda f: [ok(f), {"lwp": "/s/vulcan", "headers": {"mid": "ready", "sid": "s"}}],
-            # 线上对这个请求恒回 400，且不影响后续收发。
+            # The live server always answers this request with 400, and later
+            # traffic is unaffected.
             "/r/SyncStatus/ackDiff": lambda f: [ok(f, code=400)],
         }
 
@@ -150,7 +161,7 @@ class ImServer:
 
     @property
     def acked(self):
-        """客户端对下行推送的确认。"""
+        """Client acknowledgements of downstream pushes."""
         return {f["headers"]["mid"] for f in self.frames if "lwp" not in f}
 
     def serve(self, connection):
@@ -160,7 +171,9 @@ class ImServer:
             replies = self.handlers.get(frame.get("lwp"), lambda _: [])(frame)
             if replies is None:
                 return
-            # 合成一次 TCP 写入：线上积压的推送会和回包一起到达，逐帧发送测不出客户端的背压问题。
+            # Emit a single TCP write. On the live server a backlog of pushes
+            # arrives with the reply, and sending frame by frame hides client
+            # backpressure bugs.
             with connection.protocol_mutex:
                 for reply in replies:
                     connection.protocol.send_text(json.dumps(reply).encode())
@@ -168,7 +181,7 @@ class ImServer:
 
 
 def ok(frame, body=None, code=200):
-    """对某个请求的回包。"""
+    """Build a reply to a request frame."""
     return {"code": code, "headers": {"mid": frame["headers"]["mid"]}, "body": body}
 
 
@@ -183,12 +196,16 @@ def im(account, monkeypatch):
 
 
 class Request:
+    """An mtop request, built the way the web client sends it."""
+
     def __init__(self, api, data, host="h5api.m.goofish.com"):
         self.url = f"https://{host}/h5/{api}/1.0/"
         self.post_data = urlencode({"data": json.dumps(data)})
 
 
 class Response:
+    """An HTTP response that can stand in for an mtop reply."""
+
     def __init__(self, request, body, status=200):
         self.request, self.body, self.status = request, body, status
         self.url = request.url
@@ -203,7 +220,10 @@ class Response:
 
 
 class Tab:
-    """一个标签页。打开网址时，页面自己发出 `traffic` 里的请求和响应。"""
+    """A browser tab.
+
+    Navigating to a URL emits the requests and responses listed in `traffic`.
+    """
 
     def __init__(self, *traffic, context=None):
         self.traffic, self.context = traffic, context
@@ -240,6 +260,8 @@ class Tab:
 
 
 def showing(tab):
+    """Return a page context manager that yields `tab`."""
+
     @asynccontextmanager
     async def opened(**_):
         yield tab
@@ -249,6 +271,6 @@ def showing(tab):
 
 @pytest.fixture
 def instant(monkeypatch):
-    """去掉人为等待，保留让出执行权。"""
+    """Drop artificial waits while still yielding control."""
     real = asyncio.sleep
     monkeypatch.setattr(asyncio, "sleep", lambda _seconds, *_: real(0))

@@ -1,4 +1,4 @@
-"""命令注册中心。参照 opencli cli({...}) —— 单一 registry 驱动 CLI。"""
+"""Command registry that drives the CLI tree."""
 from __future__ import annotations
 
 import importlib
@@ -39,7 +39,7 @@ def command(
     arguments: list[str] | None = None,
     write: bool = False,
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-    """装饰器：将函数注册为命令。"""
+    """Decorator that registers a function as a command."""
 
     def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
         cmd = Command(
@@ -69,7 +69,7 @@ def iter_commands() -> Iterator[Command]:
 
 
 def discover() -> None:
-    """自动扫描 gf.commands.* 所有模块，触发装饰器注册。"""
+    """Import every module under gf.commands to trigger decorator registration."""
     from gf import commands  # noqa: WPS433
 
     def _walk(pkg: Any) -> None:

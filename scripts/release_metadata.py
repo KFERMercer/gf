@@ -1,4 +1,7 @@
-"""核对版本契约，并限定自动发布 PR 只能更新版本、安装示例和发布说明。"""
+"""Check the version contract.
+
+The automated release PR may only change the version, install examples, and release notes.
+"""
 from __future__ import annotations
 
 import argparse
@@ -18,7 +21,7 @@ def git(*args: str) -> str:
 
 
 def locked_self(lock: dict) -> dict:
-    """uv.lock 里本项目自身的条目；`uv sync` 会把它的 version 改成 pyproject 的版本。"""
+    """The uv.lock entry for this project. uv sync rewrites its version to match pyproject.toml."""
     entries = [p for p in lock.get("package", []) if p.get("name") == "gf-cli"]
     if len(entries) != 1:
         raise ValueError("uv.lock 必须恰好包含一个 gf-cli 条目")

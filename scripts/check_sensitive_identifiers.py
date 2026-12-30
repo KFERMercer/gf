@@ -48,7 +48,7 @@ def repository_files(repository: Path) -> list[Path]:
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=repository, text=False
     )
     paths = [repository / path.decode() for path in output.rstrip(b"\0").split(b"\0") if path]
-    # 本地删除但还没提交的文件仍在索引里。
+    # Files deleted locally but not committed yet are still in the index.
     return [path for path in paths if path.is_file()]
 
 

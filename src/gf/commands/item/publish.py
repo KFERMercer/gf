@@ -1,7 +1,7 @@
-"""item publish — 发布新商品。
+"""Publish a new item.
 
-流程：upload_images → category.recommend → location.default → publish
-接口：mtop.idle.pc.idleitem.publish v1.0（写操作）
+The flow uploads images, recommends a category, resolves the default location,
+then calls mtop.idle.pc.idleitem.publish v1.0 (a write operation).
 """
 
 import json
@@ -52,7 +52,8 @@ def publish(
     attr: Annotated[list[str] | None, typer.Option(help="重复 --attr 品牌=雅浚 或 propertyId:valueId；名称用 category-json 解析")] = None,
     dry_run: bool = False,
 ) -> dict[str, Any]:
-    # 所有确定性的输入错误在任何上传或经营提交前拒绝。
+
+    # Reject deterministic input errors before any upload or publish submission.
     if not title.strip() or not desc.strip():
         raise GoofishError("标题和描述不能为空")
     validate_title(title)
@@ -143,7 +144,9 @@ def _money(value: float) -> str:
 
 
 def _category(value: Any) -> None:
-    # tb_cat_id 可为空：虚拟/服务类目没有淘宝类目映射。
+
+    # tb_cat_id may be empty: virtual and service categories have no Taobao
+    # category mapping.
     if not isinstance(value, dict) or any(not value.get(k) for k in ("cat_id", "cat_name", "channel_cat_id")):
         raise GoofishError("已确认类目必须包含 cat_id/cat_name/channel_cat_id")
 

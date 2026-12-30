@@ -1,7 +1,8 @@
-"""本地、PR 和发布共用的全部检查，互不依赖的部分并行。
+"""Run every check used locally, in pull requests, and before release.
 
-测试跑在刚构建的 wheel 上，依赖版本取自 uv.lock：漏打包的文件会在这里暴露，
-通过检查的 dist/ 就是要发布的产物。
+Independent parts run in parallel. Tests run against the wheel built in this run,
+with dependency versions from uv.lock. A file missing from the package fails
+here, and the dist/ that passes these checks is the release artifact.
 """
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ PYTHONS = ("3.11", "3.12")
 
 
 def run(name: str, *commands: list[str], **env: str) -> bool:
-    """依次执行一组命令，结束后一次性输出，避免并行日志交错。"""
+    """Run commands in order, then print the output once so parallel jobs do not interleave logs."""
     started, output, code = time.monotonic(), "", 0
     for command in commands:
         result = subprocess.run(

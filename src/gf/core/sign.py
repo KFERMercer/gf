@@ -1,7 +1,7 @@
-"""MTOP 签名、设备号、IM 消息号与旧协议推送解码，全部在进程内完成。
+"""MTOP signing, device IDs, IM message IDs, and legacy push decoding, all in process.
 
-行为与网页端 JS 一致。此前经 pyexecjs 每次调用启动一个 Node 进程（约 0.2 秒），
-会话列表一次要解码上百条推送，耗时几乎全在进程启动上。
+Behavior matches the web JavaScript. Running in process avoids starting a Node process
+per call, since a session list can decode hundreds of push payloads.
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def generate_sign(t: str, token: str, data: str) -> str:
 
 
 def generate_device_id(user_id: str) -> str:
-    """大写 UUIDv4 形状，后缀为用户 ID。"""
+    """Return an uppercase UUIDv4-shaped ID with the user ID appended."""
     chars = [random.choice("0123456789ABCDEF") for _ in range(36)]
     for i in (8, 13, 18, 23):
         chars[i] = "-"
@@ -38,7 +38,11 @@ def generate_device_id(user_id: str) -> str:
 
 
 def _unique_ms() -> int:
-    """进程内严格递增的毫秒时间戳：同一毫秒内连续生成时不能撞号，否则回包会配错请求。"""
+    """Return a strictly increasing millisecond timestamp for this process.
+
+    Values must not repeat within one millisecond, or responses pair with the wrong
+    request.
+    """
     global _last_ms
     with _ms_lock:
         _last_ms = max(time.time_ns() // 1_000_000, _last_ms + 1)
@@ -53,7 +57,8 @@ def generate_uuid() -> str:
     return f"-{_unique_ms()}1"
 
 
-# token → struct 格式。64 位整数单独处理：网页端把它们转成字符串，避免 JS 精度丢失。
+# token -> struct format. 64-bit integers are handled separately: the web client turns
+# them into strings to avoid JS precision loss.
 _NUMBERS = {
     0xCA: ">f", 0xCB: ">d", 0xCC: ">B", 0xCD: ">H", 0xCE: ">I",
     0xD0: ">b", 0xD1: ">h", 0xD2: ">i",
@@ -66,7 +71,7 @@ _CONSTANTS = {0xC0: None, 0xC2: False, 0xC3: True}
 
 
 class _Reader:
-    """MessagePack 读取器，输出与旧 JS 的 JSON 结果一致的 Python 值。"""
+    """MessagePack reader that produces the same Python values as the web JSON result."""
 
     def __init__(self, data: bytes) -> None:
         self.data = data
@@ -95,7 +100,7 @@ class _Reader:
             key = self.value()
             if isinstance(key, (dict, list)):
                 raise ValueError("推送数据的键类型无效")
-            # JSON 对象的键只能是字符串；布尔和空值沿用 JS 的写法。
+            # JSON object keys must be strings; booleans and null follow the JS spelling.
             result[key if isinstance(key, str) else _js_key(key)] = self.value()
         return result
 
@@ -142,7 +147,7 @@ def _js_key(value: int | float | bool | None) -> str:
 
 
 def decode_push(data: str) -> Any:
-    """解码旧协议推送：base64(MessagePack)。数据无效时抛 ValueError。"""
+    """Decode a legacy push payload: base64(MessagePack). Raise ValueError on invalid data."""
     text = _NON_BASE64.sub("", data)
     try:
         raw = base64.b64decode(text + "=" * (-len(text) % 4))

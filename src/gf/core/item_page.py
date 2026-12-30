@@ -1,4 +1,4 @@
-"""读取详情页自身发出的响应，校验请求和返回的商品身份。"""
+"""Read the detail response the page itself issues and verify the request and item identity."""
 
 from __future__ import annotations
 
@@ -68,7 +68,10 @@ def _decode_response(text: str, item_id: str) -> dict:
 
 
 class ItemResponse:
-    """只消费本次观察到的匹配请求，忽略推荐、验证端点和迟到的旧请求。"""
+    """Consume only matching requests observed by this instance.
+
+    Ignore recommendation calls, verification endpoints, and late stale responses.
+    """
 
     def __init__(self, page, item_id: str):
         self.page = page
@@ -105,7 +108,8 @@ class ItemResponse:
         if response.status != 200:
             self.results.put_nowait(GoofishError(f"详情服务返回 HTTP {response.status}"))
             return
-        # 导航可能取消响应体读取；只等待页面后续的自然响应，不主动补发请求。
+        # Navigation can cancel the response body read. Wait only for a later natural
+        # response; never send a replacement request.
         try:
             text = await response.text()
         except PlaywrightError:
@@ -116,7 +120,8 @@ class ItemResponse:
         except GoofishError as exc:
             ret = (exc.raw or {}).get("ret", [])
             if ret and all(value.partition("::")[0] in _TOKEN_REFRESH_CODES for value in ret):
-                # SDK 会自行刷新 token 并重发；中间态不代表用户会话已失效。
+                # The SDK refreshes the token and retries on its own; this intermediate
+                # state does not mean the user session has expired.
                 self.last_error = AuthRequiredError("页面令牌刷新未完成", raw=exc.raw)
                 return
             result = exc
@@ -158,7 +163,10 @@ class ItemResponse:
 
 
 async def read_item_page(page, item_id: str, *, timeout: float = 20) -> dict:
-    """导航与取数共享同一截止时间；页面上下文被替换不影响响应观察。"""
+    """Navigate and capture under one shared deadline.
+
+    Replacing the page context does not interrupt response observation.
+    """
     if not math.isfinite(timeout) or timeout <= 0:
         raise GoofishError("详情读取超时必须为有限正数")
     observer = ItemResponse(page, item_id)

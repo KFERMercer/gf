@@ -1,18 +1,24 @@
-"""item update — 修改在售商品（价格/标题/描述/图片，一次只改传入的字段）。
+"""Edit an on-sale item (price, title, description, or images; only passed fields change).
 
-流程：editDetail（读取编辑页全量）→ 回写差异字段（仅传入字段）→ edit
-接口：mtop.idle.pc.idleitem.editDetail v1.0（只读）+ mtop.idle.pc.idleitem.edit v1.0（写操作）；
-线索宝贝（服务类目）PC 链路被拒（LEAD_ITEM_NOT_SUPPORT_CURRENT_EDIT_PATH）时
-自动回退 mtop.idle.idleitem.edit v1.0（不带 pc 段的通用编辑链路，实测可用）。
+Flow: editDetail reads the full edit page, the command writes back only changed
+fields, then calls edit. editDetail is read-only; edit is a write operation.
 
-为什么不做「全量重建」：editDetail 返回的是编辑页当前可编辑数据，
-原样回传再覆写传入字段，其余字段保持服务端当前值，
-避免只改一个字段时意外破坏标题/图片/类目/地址。
+The PC edit path rejects lead items (service categories) with
+LEAD_ITEM_NOT_SUPPORT_CURRENT_EDIT_PATH. The command falls back to
+mtop.idle.idleitem.edit v1.0 (generic edit path without the pc segment).
 
-字段约束：标题 ≤ 30 字符且不含 emoji、描述 ≤ 1500 字（超长直接报错，不静默截断）；
-图片 1~9 张，png/jpg/webp，先经 media upload 拿收据再按顺序写入
-imageInfoDOList（第一个 = 首图 major=true）。
---dry-run 不发任何请求（不拉详情、不上传），只展示将要覆写的差异字段。
+The command does not rebuild the full item. editDetail returns the current editable
+data. Sending it back with only the passed fields overwritten keeps every other
+field at the server's current value, so changing one field cannot break the title,
+images, category, or address.
+
+Field limits: title is at most 30 characters and must not contain emoji; description
+is at most 1500 characters (too long fails instead of being truncated); images are 1
+to 9 png, jpg, or webp files, uploaded first and written to imageInfoDOList in order
+(first image has major=true).
+
+--dry-run sends no request (no detail fetch, no upload) and only shows the fields
+that would be overwritten.
 """
 
 import json
@@ -38,7 +44,8 @@ from gf.core.item_attributes import (
 from gf.core.mtop import call
 from gf.core.write_operation import write_operation
 
-# edit 提交需要的场景字段；editDetail 响应不含这些键，按 PC 编辑页行为补齐。
+# Scene fields required by edit; editDetail omits them, so fill them as the PC page
+# does.
 _SCENE_FIELDS = {
     "sourceId": "pcMainPublish",
     "bizcode": "pcMainPublish",
@@ -50,10 +57,11 @@ _IMAGES_MIN = 1
 _IMAGES_MAX = 9
 _IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 
-# 常规商品的 PC 编辑链路（原路径，行为不变）。
+# Standard items use the PC edit path.
 _EDIT_API = "mtop.idle.pc.idleitem.edit"
-# 线索宝贝（服务类目）的通用编辑链路：PC 链路会报
-# LEAD_ITEM_NOT_SUPPORT_CURRENT_EDIT_PATH，此接口实测（同价 no-op）可用。
+
+# Lead items (service categories) get LEAD_ITEM_NOT_SUPPORT_CURRENT_EDIT_PATH on the
+# PC path; the generic path is accepted for them.
 _LEAD_EDIT_API = "mtop.idle.idleitem.edit"
 
 
@@ -100,9 +108,10 @@ def update(
 
     cents = _money(price) if price is not None else None
     if dry_run:
-        # dry-run 不发任何请求（不拉 editDetail、不上传图片）：
-        # would_overwrite 只展示「将覆写的差异字段」及新值，
-        # 全量回写体在真实执行时由 editDetail 的当前返回决定。
+
+        # dry-run sends no request (no editDetail fetch, no image upload).
+        # would_overwrite shows only the fields that would change and their new
+        # values; the full payload is decided at run time from editDetail.
         would: dict[str, Any] = {}
         if title is not None or desc_text is not None:
             text_overwrite: dict[str, Any] = {}
@@ -142,9 +151,10 @@ def update(
     detail = detail_raw.get("data") if isinstance(detail_raw, dict) else None
     if not isinstance(detail, dict) or not detail:
         raise GoofishError("editDetail 返回为空，无法构造编辑 payload")
-    # 在售闸门：edit 提交带发布语义，「editDetail 原样回传」不能保留上下架状态
-    # （review 复测：已下架商品编辑一次后 itemStatus 1→0、quantity 0→1，重新变成在售）。
-    # 实测语义：在售 itemStatus="0"，已下架 itemStatus="1"。
+
+    # edit has publish semantics, so sending editDetail back verbatim cannot keep the
+    # listing state: editing a delisted item flips itemStatus 1->0 and quantity 0->1,
+    # making it on sale again. itemStatus="0" means on sale; "1" means delisted.
     item_status = str(detail.get("itemStatus") or "").strip()
     if item_status != "0":
         raise GoofishError(
@@ -152,6 +162,7 @@ def update(
             "编辑会把已下架商品重新上架；请先上架或在 App 内修改。"
         )
     labels = None
+
     # Check explicit recommendations even for clear-only or unrelated field updates.
     if attributes_json and not attr:
         category_identity(attribute_source, detail.get("itemLabelExtList") or [], detail.get("itemCatDTO"))
@@ -161,7 +172,9 @@ def update(
             clear=clear_attrs, hint=not attributes_json, live_category=detail.get("itemCatDTO"),
         )
     with write_operation(session, "item.write"):
-        # 图片上传放在限流检查之后：被限流/熔断拒绝时不白传。
+
+        # Upload images after the limiter check so rejected requests do not upload
+        # files.
         receipts = [media_upload(str(p)) for p in image_paths] if image_paths is not None else None
         payload = _build_edit_payload(
             detail,
@@ -181,17 +194,18 @@ def update(
                 spm_cnt="a21ybx.publish.0.0",
             )
         except GoofishError as exc:
-            # call() 对非 SUCCESS ret 会抛错；仅线索宝贝拒绝码才触发回退，
-            # 其他错误（风控/参数/网络）原样抛出。
+
+            # call() raises on non-SUCCESS ret. Only the lead-item rejection falls
+            # back; other errors (risk control, parameters, network) propagate.
             if "LEAD_ITEM_NOT_SUPPORT_CURRENT_EDIT_PATH" not in str(exc):
                 raise
             raw = {"ret": [str(exc)]}
         ret = raw.get("ret") or []
         joined = " | ".join(ret)
         if "LEAD_ITEM_NOT_SUPPORT_CURRENT_EDIT_PATH" in joined:
-            # 线索宝贝（服务类目）禁止 PC 链路编辑，但平台允许走通用编辑链路：
-            # mtop.idle.idleitem.edit（不带 pc 段）对线索宝贝实测可用（同价 no-op 探测
-            # 返回 SUCCESS），普通商品不触发此回退、保持原 PC 路径不变。
+
+            # Lead items cannot use the PC path, but the platform accepts the generic
+            # edit path without the pc segment. Regular items never reach this fallback.
             try:
                 raw = call(
                     session,
@@ -216,7 +230,9 @@ def update(
     if title is not None:
         changed["title"] = {"old": old_text.get("title"), "new": title}
     if desc_text is not None or (title is not None and str((detail.get("itemTextDTO") or {}).get("titleDescSeparate") or "").strip().lower() == "false"):
-        # 口径一致：old/new 都用平台最终格式（内嵌标题商品 desc 含标题前缀）
+
+        # Compare old and new in the platform's final format; embedded title items
+        # include the title prefix in desc.
         changed["desc"] = {
             "old": old_text.get("desc"),
             "new": payload["itemTextDTO"]["desc"],
@@ -270,13 +286,16 @@ def _validate_images(paths: list[str]) -> list[Path] | None:
 
 
 def _sync_item_text(text_dto: dict[str, Any], *, title: str | None, desc: str | None) -> dict[str, Any]:
-    """改 title/desc 时同步派生字段（richTextDesc / desc / wlDescription）。
+    """Update derived text fields when title or desc changes.
 
-    是否内嵌标题由 editDetail 的 itemTextDTO.titleDescSeparate 决定（实测 "false"），
-    不用 desc.startswith(title) 前缀猜测——描述开头恰好重复标题的分离式商品会被误删。
-    内嵌时 desc = 标题 + 恰好一个 "\\n" + 描述正文：拆分只去掉这一个 "\\n"，不做
-    lstrip/rstrip（空行与末尾换行逐字节保留）；wlDescription = 标题 + desc。
-    richTextDesc：只改标题时保留正文结构；改描述时按纯文本行重建。
+    editDetail's itemTextDTO.titleDescSeparate decides whether the title is embedded
+    ("false" in practice). Do not guess with desc.startswith(title), because a
+    separate-title item whose description starts with the title would lose its
+    prefix. When embedded, desc = title + exactly one newline + body. Split off only
+    that newline; do not lstrip or rstrip, so blank lines and trailing newlines are
+    preserved byte for byte. wlDescription = title + desc. richTextDesc keeps the
+    body structure when only the title changes; when desc changes, rebuild it from
+    plain text lines.
     """
     old_title = str(text_dto.get("title") or "")
     old_desc = str(text_dto.get("desc") or "")
@@ -301,7 +320,10 @@ def _sync_item_text(text_dto: dict[str, Any], *, title: str | None, desc: str | 
 
 def _rewrite_rich_text(raw_rtd: Any, *, embedded: bool, new_title: str, new_body: str,
                        body_changed: bool) -> Any:
-    """只改标题时保留正文；改描述时按行重建纯文本元素。"""
+    """Keep the body when only the title changes.
+
+    When desc changes, rebuild the plain text elements line by line.
+    """
     if not body_changed and not embedded:
         return raw_rtd
     if isinstance(raw_rtd, str) and raw_rtd.strip():
@@ -313,7 +335,9 @@ def _rewrite_rich_text(raw_rtd: Any, *, embedded: bool, new_title: str, new_body
         rtd = raw_rtd if isinstance(raw_rtd, dict) else None
     if not isinstance(rtd, dict):
         return raw_rtd
-    out = json.loads(json.dumps(rtd))  # 深拷贝：version/properties 等顶层键原样保留
+
+    # Deep copy; top-level keys such as version and properties stay intact.
+    out = json.loads(json.dumps(rtd))
     children = out.get("children")
     if not body_changed:
         if not isinstance(children, list) or not children:
@@ -349,7 +373,10 @@ def _build_edit_payload(
     image_receipts: list[dict[str, Any]] | None = None,
     labels: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """从 editDetail 全量构造 edit 请求体：除传入字段外逐字段保持原值。"""
+    """Build the edit request from a full editDetail response.
+
+    Every field keeps its original value except the passed fields.
+    """
     data = json.loads(json.dumps(detail))
     data["itemId"] = str(item_id)
     if labels is not None:

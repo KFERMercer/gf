@@ -18,7 +18,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # 全部检查在一台机器上并行：拆成多个 job 时，每个都要重新排队、检出和装依赖，比检查本身还久。
+  # All checks run in parallel on one machine. Splitting them into jobs adds queue, checkout, and
+  # dependency install time that costs more than the checks themselves.
   checks:
     runs-on: ubuntu-24.04
     timeout-minutes: 5

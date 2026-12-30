@@ -1,28 +1,34 @@
-"""Playwright 浏览器上下文 —— 吸纳 OpenCLI 的浏览器自动化路线。
+"""Run Goofish pages in a local Chrome context or in the desktop sandbox.
 
-沙箱模式串行连接容器内的常驻 Chromium，保留同一页面和人工验证后的会话。
-以下设计说明针对默认本机模式：
-1. **用系统 Chrome**（`channel="chrome"`），不用 playwright 自带的 bundled chromium——
-   bundled chromium 的 UA / CDP 指纹太"裸"，是风控高危目标；系统 Chrome 是真实用户
-   每天在用的可执行，配上真实 cookies 后基本等同正常浏览。
-   无系统 Chrome 的服务器可显式覆盖（默认行为不变）：
-   - `GOOFISH_CHROME_PATH=/path/to/chrome`：用指定可执行（优先级最高）；
-   - `GOOFISH_CHROME_CHANNEL=chromium`：用 Playwright 自带的完整 Chromium（headless
-     时走 new headless，而非指纹更"裸"的 headless shell）；空串则完全交给 Playwright
-     默认；也可填其他 channel，如 `msedge` / `chrome-beta`。
-2. **每次调用独立 profile**（`~/.cache/gf/profiles/chrome-<tmp>/`）：Chrome 一个
-   `user_data_dir` 同时只能被一个进程打开（`SingletonLock`），固定路径会让用户手动并发
-   调用直接 ProfileInUse 起不来。所以每次 tmp 一个
-   profile，退出清理——代价是首次启动多几百 ms，收益是天然支持并发。登录态不需要靠
-   profile 持久化，我们每次用 `add_cookies` 从 `Session.load()` 灌。cookie 来源复用
-   `Session.load()` 的三级兜底 —— `cookies.json` → `browser_cookie3` 自动从本机
-   Chrome 抓 → `AuthRequiredError`，不在这里重复实现。
-3. **默认 headful**：实测 headless chrome 的指纹（即便 channel=chrome）仍会被闲鱼判
-   「非法访问」，返回"请使用正常浏览器访问"。要通过就必须以窗口模式启动。CI / 无桌面
-   场景可 `GOOFISH_HEADLESS=1` 切回 headless（代价是可能被风控）。
+Sandbox mode connects to a resident Chromium inside the container and keeps the same
+page and the session that survived manual verification. The notes below describe the
+default local mode.
 
-同步命令怎么用：用 `asyncio.run(...)` 驱动本模块的 async 上下文（参考 list_chats
-`--watch-secs` 的 `asyncio.run(collect_session_cids(...))` 模式）。
+1. Prefer the system Chrome (`channel="chrome"`). The Chromium bundled with Playwright
+   exposes a bare UA and CDP fingerprint, which risk control targets. A system Chrome
+   with real cookies behaves like the browser a normal user runs every day. A server
+   without a system Chrome can override the default:
+   - `GOOFISH_CHROME_PATH=/path/to/chrome` uses that executable and wins over the
+     channel.
+   - `GOOFISH_CHROME_CHANNEL=chromium` uses the full Chromium bundled with Playwright.
+     Headless runs use new headless rather than the bare headless shell. An empty value
+     leaves the choice to Playwright. Other channels such as `msedge` or `chrome-beta`
+     also work.
+2. Give each call its own profile under `~/.cache/gf/profiles/chrome-<tmp>/`. Chrome
+   allows one process per `user_data_dir` (`SingletonLock`), so a fixed path makes
+   concurrent manual calls fail with ProfileInUse. A temporary profile per call costs a
+   few hundred milliseconds on first launch and supports concurrency. Login state does
+   not come from the profile: each call injects cookies with `add_cookies` from
+   `Session.load()`. Cookie lookup reuses the three-step fallback of `Session.load()`:
+   `cookies.json`, then `browser_cookie3` against the local Chrome, then
+   `AuthRequiredError`.
+3. Default to headful. Goofish flags a headless Chrome fingerprint with a "use a normal
+   browser" page even on `channel=chrome`, so the window is required. CI and other hosts
+   without a desktop can set `GOOFISH_HEADLESS=1`, at the cost of risk-control
+   exposure.
+
+Synchronous callers drive the async context here with `asyncio.run(...)`, the same
+pattern as the `--watch-secs` path of list_chats.
 """
 from __future__ import annotations
 
@@ -46,9 +52,9 @@ from gf.core.session import Session
 
 PROFILES_PARENT = paths.cache_dir() / "profiles"
 
-# 淘系签名链路 cookie（历史上跨 .taobao.com），其余默认落 .goofish.com。
-# 仅用于 legacy flat dict 格式（无 domain 信息时）的窄映射兜底。
-# 有 domain 的 records 直接用其 domain，不再广播。
+# Taobao signing cookies cross .taobao.com; other cookies default to .goofish.com.
+# The mapping only covers legacy flat dicts that carry no domain. Records with a domain
+# keep it.
 _TAOBAO_COOKIE_NAMES = {"_m_h5_tk", "_m_h5_tk_enc", "x5sec", "sgcookie", "cookie2", "_tb_token_"}
 
 
@@ -69,11 +75,13 @@ _BROWSER_HELP = (
 
 
 def browser_launch_options() -> dict[str, Any]:
-    """按环境变量决定 launch 用 channel 还是 executable_path（二者互斥）。
+    """Pick channel or executable_path for launch, since the two are mutually exclusive.
 
-    - `GOOFISH_CHROME_PATH` 非空 → `{"executable_path": ...}`，忽略 channel；
-    - 否则 `GOOFISH_CHROME_CHANNEL`（未设置默认 `chrome`）原样作为 channel；
-      `chromium` 即 Playwright 自带 Chromium；空串 → 不传 channel。
+    - A non-empty `GOOFISH_CHROME_PATH` returns `{"executable_path": ...}` and ignores
+      the channel.
+    - Otherwise `GOOFISH_CHROME_CHANNEL` (default `chrome`) is passed through as the
+      channel. `chromium` means the Chromium bundled with Playwright, and an empty value
+      passes no channel.
     """
     path = os.environ.get("GOOFISH_CHROME_PATH", "").strip()
     if path:
@@ -97,15 +105,18 @@ _BUNDLED_MISSING_HELP = (
 
 
 def _browser_missing_hint(exc: Exception) -> str | None:
-    """找不到浏览器时返回对应的修复提示，其他启动错误返回 None。
+    """Return a fix hint when the browser is missing, else None.
 
-    只认 Playwright 的两类“浏览器不存在”报错。不匹配泛化的 "playwright install"：
-    Linux 缺系统库时报错会提示 `playwright install-deps`，那不是缺浏览器，原样抛出。
+    Only the two Playwright "browser is missing" errors count. A generic match on
+    "playwright install" would also catch the missing system libraries error on Linux,
+    whose hint is `playwright install-deps`, and that error must pass through.
     """
     msg = str(exc)
-    if "Executable doesn't exist" in msg:  # 自带 Chromium 未下载，或版本与 Playwright 不符
+    # The bundled Chromium is missing, or it does not match the installed Playwright.
+    if "Executable doesn't exist" in msg:
         return _BUNDLED_MISSING_HELP
-    if "is not found at" in msg:  # channel 对应的发行版未安装
+    # The distribution for this channel is not installed.
+    if "is not found at" in msg:
         return _BROWSER_HELP
     return None
 
@@ -160,15 +171,16 @@ def browser_display(headless: bool):
 
 
 def _legacy_domain(name: str) -> str:
-    """按 cookie 名字反推归属域。仅用于 domain='' 的 legacy 记录。"""
+    """Infer the owning domain from the cookie name. Only legacy records use it."""
     return ".taobao.com" if name in _TAOBAO_COOKIE_NAMES else ".goofish.com"
 
 
 def _cookies_to_playwright(cookies) -> list[dict[str, Any]]:
-    """把 flat dict 或 records list 转成 playwright add_cookies 需要的列表。
+    """Convert a flat dict or a records list into the list that add_cookies expects.
 
-    有 domain 的 records 单域注入（无广播）。domain='' 的 legacy 记录
-    走 _legacy_domain 窄映射分发到单域。记录中的 path 会被注入（不再硬编码 '/'）。
+    Records with a domain inject that one domain. Legacy records with domain='' go
+    through `_legacy_domain`, which routes each name to a single domain. The path from
+    the record is injected instead of a hardcoded '/'.
     """
     from .session import _coerce_records
     records = _coerce_records(cookies)
@@ -183,7 +195,7 @@ def _cookies_to_playwright(cookies) -> list[dict[str, Any]]:
             "name": r["name"],
             "value": r["value"],
             "domain": domain,
-            "path": r.get("path") or "/",   # ← 用记录的 path
+            "path": r.get("path") or "/",
             "expires": expires,
             "httpOnly": False,
             "secure": True,
@@ -193,11 +205,14 @@ def _cookies_to_playwright(cookies) -> list[dict[str, Any]]:
 
 
 def _load_cookies_from_session() -> list[CookieRecord]:
-    """返回 session.cookie_records（已带 domain），fallback 展平 jar（生成 domain='' records）。"""
+    """Return `session.cookie_records`, which already carry a domain.
+
+    Fall back to flattening the cookie jar into records with domain='' when the session
+    was built by hand.
+    """
     session = Session.load()
     if session.cookie_records:
         return session.cookie_records
-    # 边缘：手工构造 Session（无 cookie_records）时回退
     return [
         {"name": name, "value": value, "domain": ""}
         for name, value in session.http.cookies.items()
@@ -213,15 +228,18 @@ async def goofish_page(
     cookies: dict | list | None = None,
     persist_session: bool = True,
 ) -> AsyncIterator[Any]:
-    """本机启动独立 profile；沙箱串行连接常驻浏览器，yield 出一个 `Page`。
+    """Yield a `Page`: a local Chrome on its own profile, or the resident sandbox browser.
 
-    本机使用系统 Chrome；沙箱使用虚拟显示器上的 Chromium。
+    Local mode uses the system Chrome. Sandbox mode uses Chromium on a virtual display.
+    The sandbox connects serially.
 
-    `cookies` 可选：显式传入（flat dict 或带 domain 的 records list）时直接用；
-    不传则走 `Session.load()` 三级兜底。自动刷 `_m_h5_tk` 的调用方需要用内存里
-    当前 session 的 cookie records 而非磁盘快照（可能已被改）。
+    `cookies` is optional. Pass a flat dict or a records list with domains to use it
+    directly. Without it, the three-step fallback of `Session.load()` runs. Callers that
+    refresh `_m_h5_tk` must pass the cookie records of the in-memory session, not the
+    on-disk snapshot, which may be stale.
 
-    用法：
+    Usage::
+
         async with goofish_page() as page:
             await page.goto("https://www.goofish.com/search?q=foo")
             ...
@@ -237,7 +255,6 @@ async def goofish_page(
         return
 
     if headless is None:
-        # 默认 headful。CI 用户显式 GOOFISH_HEADLESS=1 切回（可能触发风控）。
         headless = os.environ.get("GOOFISH_HEADLESS") == "1"
 
     async with local_context(headless=headless, viewport=viewport, cookies=cookies) as context:
@@ -251,7 +268,7 @@ async def local_context(
     viewport: tuple[int, int],
     cookies: dict | list | None,
 ) -> AsyncIterator[Any]:
-    """在独立临时 profile 里启动本机 Chrome，注入登录态，退出时关闭并删除 profile。"""
+    """Launch local Chrome on a temporary profile, inject login state, and delete it on exit."""
     from playwright.async_api import async_playwright
 
     with browser_display(headless) as display_env:
@@ -261,7 +278,9 @@ async def local_context(
         pw_cookies = _cookies_to_playwright(cookies)
 
         profiles_parent.mkdir(parents=True, exist_ok=True)
-        # 登录态解析失败时不创建 profile；成功后每次调用独立目录，避开 SingletonLock。
+
+        # Resolve cookies before creating the profile, so a failure leaves no directory
+        # behind. Each call gets its own directory to avoid SingletonLock.
         profile_dir = Path(tempfile.mkdtemp(prefix="chrome-", dir=str(profiles_parent)))
         try:
             launch_options = browser_launch_options()
@@ -295,7 +314,7 @@ async def local_context(
                         await context.add_cookies(pw_cookies)
                     except Exception as e:  # noqa: BLE001
                         logger.warning(f"注入 cookie 失败：{e}")
-                    # 隐藏 webdriver 特征（CDP 检测 cookie 外的最后一道门）。
+                    # Hide the webdriver flag; a CDP probe checks it beyond cookies.
                     await context.add_init_script(
                         "Object.defineProperty(navigator, 'webdriver', {get: () => undefined});"
                     )
@@ -303,12 +322,12 @@ async def local_context(
                 finally:
                     await context.close()
         finally:
-            # 清理 tmp profile。忽略错误（进程被 kill 时残留目录由用户手动清 ~/.cache/gf/profiles/）
+            # Remove the temporary profile; ignore errors from a killed process.
             shutil.rmtree(profile_dir, ignore_errors=True)
 
 
 async def auto_scroll(page: Any, times: int = 2, pause_ms: int = 800) -> None:
-    """模拟 OpenCLI 的 `page.autoScroll({times})`：滚到底 N 次触发懒加载。"""
+    """Scroll to the bottom `times` times to trigger lazy loading, then return to the top."""
     for _ in range(times):
         await page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
         await page.wait_for_timeout(pause_ms)

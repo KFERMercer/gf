@@ -1,1 +1,1 @@
-"""Docker 虚拟桌面入口，与业务命令注册表分开。"""
+"""Docker desktop entry point, kept apart from the business command registry."""

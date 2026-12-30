@@ -1,7 +1,8 @@
-"""message history — 拉取指定会话的历史消息。
+"""Fetch the history of one conversation.
 
-走 WebSocket LWP `/r/MessageManager/listUserMessages`（官方没有对应的 HTTP 版）。
-一次性命令：连 → reg → 翻页直到 hasMore=0 → 断开。
+Uses the WebSocket LWP `/r/MessageManager/listUserMessages` because there is no
+HTTP equivalent. The command connects, registers, pages until hasMore=0, and
+disconnects.
 """
 
 import asyncio

@@ -1,4 +1,6 @@
-"""登录态：加密落盘、并发写入、刷新合并，以及网关错误的分类与自动恢复。"""
+"""Login state: encrypted storage, concurrent writes, refresh merging, and
+classification and recovery of gateway errors.
+"""
 from __future__ import annotations
 
 import hashlib
@@ -39,7 +41,7 @@ def run(*args, **kwargs):
     return CliRunner().invoke(app, [*args, "--format", "json"], **kwargs)
 
 
-# ---------- 导入与存储 ----------
+# ---------- Import and storage ----------
 
 
 def test_every_login_source_is_stored_encrypted_with_native_attributes(home, tmp_path, monkeypatch):
@@ -61,9 +63,9 @@ def test_every_login_source_is_stored_encrypted_with_native_attributes(home, tmp
 
 
 @pytest.mark.parametrize("args", [
-    ["--raw"],                       # 漏传字符串时不能悄悄改走浏览器
+    ["--raw"],                       # A missing value must not silently fall back to the browser.
     ["--qr", "--browser", "edge"],
-    ["tracknick=only", "--raw"],     # 残缺登录态
+    ["tracknick=only", "--raw"],     # Incomplete login state.
 ])
 def test_unusable_login_input_keeps_the_existing_login(account, home, args):
     before = (home / "cookies.json").read_bytes()
@@ -139,7 +141,7 @@ def test_im_token_is_reused_only_for_the_same_account_and_device(account, gatewa
     assert len(gateway.sent(api)) == 2
 
 
-# ---------- 网关错误分类 ----------
+# ---------- Gateway error classification ----------
 
 
 @pytest.mark.parametrize(("reply", "error"), [
@@ -169,12 +171,12 @@ def test_status_reports_an_expired_login_instead_of_crashing(account, gateway):
     assert status()["valid"] is False
 
 
-# ---------- 自动刷新 ----------
+# ---------- Automatic refresh ----------
 
 
 @pytest.fixture
 def browser_login(monkeypatch):
-    """打开自动刷新，并指定浏览器这次会拿回什么。"""
+    """Enable automatic refresh and choose what the browser returns."""
     monkeypatch.delenv("GOOFISH_AUTO_REFRESH_TOKEN")
 
     def install(result):
@@ -195,14 +197,15 @@ def test_expired_login_is_refreshed_once_and_the_request_retried(home, gateway, 
     write_cookies_json(home / "cookies.json", [*LOGIN, keep])
     gateway.on("api", code, {"done": 1})
     browser_login(FRESH)
-    # 网关替身会用新 token 验签，旧 cookie 残留或重名都会在这里失败。
+    # The gateway fake verifies the signature with the new token, so a leftover
+    # or duplicate cookie fails here.
     assert call(Session.load(), "api", {})["data"] == {"done": 1}
     assert {(r["name"], r["value"]) for r in on_disk(home / "cookies.json")} == {
         (r["name"], r["value"]) for r in [*FRESH, keep]}
 
 
 @pytest.mark.parametrize("result", [
-    [r for r in FRESH if r["name"] != "cookie2"],   # 缺会话凭据等于没登上
+    [r for r in FRESH if r["name"] != "cookie2"],   # A missing session cookie means no login.
     [],
     RuntimeError("chrome not installed"),
 ])

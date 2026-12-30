@@ -1,4 +1,7 @@
-"""统一输出渲染器。支持 json/yaml/table/md/csv。非 TTY 场景 table → json 降级。"""
+"""Render command output as json, yaml, table, md, or csv.
+
+Table format degrades to json when stdout is not a TTY.
+"""
 from __future__ import annotations
 
 import csv
@@ -22,20 +25,19 @@ class Format(StrEnum):
     CSV = "csv"
 
 
-# 常见多行数据包裹键优先顺序
+# Preferred wrapper keys for common multi-row payloads.
 _WELL_KNOWN_WRAPPER_KEYS = ("items", "sessions", "messages", "records", "results", "rows", "data", "list")
 
 
 def _is_dict_list(val: Any) -> bool:
-    """判断 val 是否为 dict 列表（包含空列表）。"""
+    """Return whether val is a list of dicts, including the empty list."""
     return isinstance(val, list) and (not val or all(isinstance(x, dict) for x in val))
 
 
 def _extract_dict_rows(data: dict[str, Any], columns: list[str] | None = None) -> list[dict[str, Any]] | None:
-    """从 dict 中提取多行数据；若本身为单实体 dict 则返回 None。"""
+    """Extract rows from a dict, or return None when the dict is a single entity."""
     col_set = set(columns or [])
 
-    # 收集候选的 list[dict] 字段
     candidates: dict[str, list[dict[str, Any]]] = {}
     for k, v in data.items():
         if _is_dict_list(v):
@@ -44,7 +46,7 @@ def _extract_dict_rows(data: dict[str, Any], columns: list[str] | None = None) -
     if not candidates:
         return None
 
-    # 若提供了 columns，基于契约对比：候选列表元素 vs data 根节点 对 columns 的匹配度
+    # With columns, score candidates by how many columns they match, compared with the root dict.
     if col_set:
         data_match = len(set(data.keys()) & col_set)
         best_key: str | None = None
@@ -67,12 +69,12 @@ def _extract_dict_rows(data: dict[str, Any], columns: list[str] | None = None) -
         if data_match > 0:
             return None
 
-    # 未提供 columns 或匹配度一致：优先采用约定包裹键
+    # Without columns, or on a tie, prefer the well-known wrapper keys.
     for key in _WELL_KNOWN_WRAPPER_KEYS:
         if key in candidates:
             return candidates[key]
 
-    # 若有且仅有一个 list[dict] 候选字段，自适应推导为行数据
+    # A single list[dict] field is treated as the row source.
     if len(candidates) == 1:
         return next(iter(candidates.values()))
 
@@ -98,7 +100,7 @@ def _as_rows(data: Any, columns: list[str] | None = None) -> tuple[list[str], li
 
 
 def _markdown_cell(value: Any) -> str:
-    """转义表格分隔符，并将单元格内的换行保留在同一行。"""
+    """Escape markdown table delimiters and keep newlines inside the cell on one line."""
     text = str(value).replace("\\", "\\\\").replace("|", "\\|")
     return text.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>")
 
@@ -126,7 +128,7 @@ def render(data: Any, fmt: Format = Format.JSON, columns: list[str] | None = Non
     if columns:
         cols = columns
     if not rows:
-        # 标量或空：降级为 JSON
+        # Scalar or empty data falls back to JSON.
         print(json.dumps(data, ensure_ascii=False, indent=2, default=str))
         return
 

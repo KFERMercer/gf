@@ -1,4 +1,4 @@
-"""将平台验证交给用户，保留同一沙箱页面并观察真实成功响应。"""
+"""Hand platform verification to the user and watch the sandbox page for a real success response."""
 
 from __future__ import annotations
 

@@ -1,4 +1,8 @@
-"""实际写入口共用护栏：先检查熔断，再占一次账号与业务桶的写预算。"""
+"""Shared guard for every real write.
+
+Check the circuit breaker first, then reserve one write budget for the account and
+bucket.
+"""
 from __future__ import annotations
 
 from collections.abc import Iterator

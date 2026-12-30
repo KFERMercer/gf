@@ -1,4 +1,8 @@
-"""本机护栏状态：稳定锁文件覆盖事务，临时文件落盘后原子替换。"""
+"""Persist local guard state.
+
+A stable lock file wraps each read-check-write transaction. Writes go to a temporary
+file and replace the target atomically.
+"""
 from __future__ import annotations
 
 import json
@@ -31,7 +35,7 @@ def atomic_write(path: Path, value: dict[str, Any]) -> None:
 
 
 def atomic_write_bytes(path: Path, value: bytes) -> None:
-    """同目录写入并原子替换；明文或加密状态都不暴露半份文件。"""
+    """Write in the same directory and replace atomically so readers never see a partial file."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(prefix=path.name + ".", dir=path.parent)
     try:

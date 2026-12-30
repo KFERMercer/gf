@@ -1,4 +1,8 @@
-"""账号与业务桶限流，锁住读取/检查/写入事务，写尝试失败不退还预算。"""
+"""Rate limit per account and business bucket.
+
+The read, check, and write steps run under one lock. Failed write attempts do not
+refund their budget.
+"""
 from __future__ import annotations
 
 import hashlib
@@ -40,7 +44,8 @@ def check(bucket: str, *, account: str = "") -> None:
             ):
                 raise GoofishError("限流状态格式无效；未清空预算，未发起写请求")
         hits = [t for t in state.get(key, []) if now - t < window]
-        # 旧版没有账号字段，最近的共享预算仍须自然过期，不能借升级绕过。
+        # Legacy state has no account field, so recent shared budget must still expire on its
+        # own; an upgrade must not reset it.
         legacy = [t for t in state.get(bucket, []) if now - t < window] if account else []
         active = sorted(hits + legacy)
         if len(active) >= rpm:

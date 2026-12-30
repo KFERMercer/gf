@@ -1,4 +1,8 @@
-"""发布与合规脚本：这些检查一旦失灵，问题会直接进入公开仓库或 PyPI。"""
+"""Release and compliance scripts.
+
+When these checks fail, a secret or a bad release can reach the public
+repository or PyPI.
+"""
 from __future__ import annotations
 
 import pytest
@@ -6,7 +10,7 @@ import pytest
 from scripts import release_candidate
 from scripts.check_sensitive_identifiers import scan_text
 
-# 拼接而成，避免本文件自己触发扫描。
+# Built by concatenation so this file does not trigger its own scan.
 ACCOUNT, TRACKNICK = "221" + "4350705775", "xy" + "575986224572"
 
 

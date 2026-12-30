@@ -1,21 +1,20 @@
-"""auth login — 导入闲鱼登录态到系统配置目录。
+"""Import Xianyu login state into the system config directory.
 
-默认行为（零参数）：从本机所有已装浏览器中自动探测 → 最低认知负荷。
-支持的浏览器：Chrome / Edge / Brave / Chromium / Opera / OperaGX / Vivaldi
-            / Arc / Firefox / LibreWolf / Safari（由 browser_cookie3 提供）。
+Default mode (no arguments) detects cookies from every installed browser, so no
+options are needed. Supported browsers: Chrome, Edge, Brave, Chromium, Opera,
+OperaGX, Vivaldi, Arc, Firefox, LibreWolf, and Safari (provided by browser_cookie3).
 
-降级路径：
+Source modes:
 
-- `auth login`                     自动 auto-detect（推荐）
-- `auth login --browser edge`      指定单个浏览器
-- `auth login <path>`              从 JSON 文件导入
-- `auth login <cookie_str> --raw`  粘贴 "k=v; k=v" 字符串
-- `auth login --qr`                扫码登录（兜底：浏览器免密记忆失效 / 换机 / 首次用）
+- `auth login` auto-detect (default)
+- `auth login --browser edge` pick one browser
+- `auth login <path>` import a JSON file
+- `auth login <cookie_str> --raw` paste a "k=v; k=v" string
+- `auth login --qr` scan a QR code
 
-触发条件：
-1. 所有浏览器都没拿到 → 报错里列出手动兜底方案
-2. 环境变量 GOOFISH_NO_CHROME_BOOTSTRAP=1 只影响其它命令启动时的
-   Session.load 自动 bootstrap，不影响本命令。
+If every browser fails, the error lists the manual fallback options.
+GOOFISH_NO_CHROME_BOOTSTRAP=1 only affects automatic Session.load bootstrap in
+other commands, not this command.
 """
 from __future__ import annotations
 
@@ -52,23 +51,26 @@ def login(
     target = DEFAULT_COOKIE_PATH
 
     if qr:
-        # QR 和其它来源互斥：QR 会起独立 Playwright 浏览器，source / --raw / 指定
-        # --browser 没意义还会让用户困惑（"我传的 cookie 哪去了？"）
+
+        # QR mode opens its own Playwright browser, so other source options are
+        # rejected.
         if source is not None or raw or browser != "auto":
             raise ValueError(
                 "--qr 不能与 <source> / --raw / --browser 同时使用"
                 "（QR 走独立的 Playwright 浏览器）"
             )
-        # qr_timeout=None 让 core.qr_login 走统一的 env → 默认值 兜底逻辑；
-        # 这里若写 int 默认（例如 120）会把 env 覆盖路径挡掉（CLI 总是显式传值）。
+
+        # Keep qr_timeout=None so core.qr_login uses its env and default fallback.
+        # An int default here would always override the environment.
         from gf.core.qr_login import login_via_qr
 
         records = login_via_qr(timeout=qr_timeout, persist=False)
         source_label = "qr"
     elif source is None:
         if raw:
-            # --raw 要求紧跟 cookie 字符串；如果没传 source，说明用户漏了参数——
-            # 不能静默走浏览器 auto-detect，否则 --raw 被吞，用户会困惑。
+
+            # --raw requires a cookie string. Fail instead of auto-detecting the
+            # browser and silently swallowing --raw.
             raise ValueError(
                 "--raw 需要配合 cookie 字符串使用，如："
                 "gf auth login 'unb=...; _m_h5_tk=...' --raw"
@@ -82,7 +84,6 @@ def login(
         records = _parse_json(p.read_text())
         source_label = f"file:{p}"
 
-    # 校验用 flat 视角
     flat = _records_to_flat(records)
     if "unb" not in flat or "_m_h5_tk" not in flat:
         raise AuthRequiredError(
@@ -134,7 +135,7 @@ def _parse_raw(raw: str) -> dict[str, str]:
 
 
 def _parse_json(text: str) -> list[CookieRecord]:
-    """解析导入文件。list-form JSON → records（保留 path/domain）；dict → coerce。"""
+    """Parse an import file. A list keeps path and domain fields; a dict is coerced."""
     data = json.loads(text)
     if isinstance(data, list):
         return [

@@ -1,4 +1,7 @@
-"""图片上传入口拥有独立媒体预算，只有服务端确认的完整图片收据才返回。"""
+"""Upload images under a dedicated media budget.
+
+Only a complete image receipt confirmed by the server is returned.
+"""
 from __future__ import annotations
 
 import mimetypes

@@ -1,4 +1,4 @@
-"""沙箱浏览器常驻进程：调试接口只监听容器自己的 loopback。"""
+"""Long-lived sandbox browser process. The debug endpoint listens on the container loopback only."""
 
 from __future__ import annotations
 
@@ -15,8 +15,9 @@ PROFILE = cache_dir() / "desktop-profile"
 def main() -> None:
     profile = PROFILE
     profile.mkdir(parents=True, exist_ok=True, mode=0o700)
-    # 容器停止会被 Chrome 当作系统关机，下次启动恢复全部旧标签页并再开一个新页，
-    # 逐次累积、争抢 CPU。这里只清标签页记录；会话 cookie 由加密快照恢复。
+    # Chrome treats a container stop as a system shutdown. The next start restores
+    # every old tab and opens another one, so tabs pile up and fight for CPU. Clear
+    # the tab records only; session cookies come back from the encrypted snapshot.
     shutil.rmtree(profile / "Default" / "Sessions", ignore_errors=True)
     with sync_playwright() as playwright:
         executable = playwright.chromium.executable_path

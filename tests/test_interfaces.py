@@ -1,4 +1,4 @@
-"""对外接口：命令行输出、错误协议。"""
+"""The output and error contract, checked through the public rendering entry point."""
 from __future__ import annotations
 
 import json
@@ -11,7 +11,8 @@ from gf.core.output import Format, render
 
 @pytest.fixture
 def printed(capsys, monkeypatch):
-    # 测试里的 stdout 不是终端，默认会把表格降级成 JSON。
+    # Under pytest, stdout is not a terminal, so the default downgrades tables
+    # to JSON.
     monkeypatch.setattr(output, "effective_format", lambda fmt: fmt)
 
     def run(data, fmt, columns=None):

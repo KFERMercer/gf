@@ -1,6 +1,6 @@
-"""批量发布：一个目录 = 一个商品。
+"""Publish in bulk: one directory is one item.
 
-目录结构：
+Layout:
     listings/
       item-001/
         meta.json      -> {"title": "...", "desc": "...", "price": 999}
@@ -9,13 +9,14 @@
       item-002/
         ...
 
-meta.json 里的 price 单位是元。脚本按目录顺序串行发，每条之间等 65 秒
-（留足令牌桶的 1 写/分钟风控余量）。
+The price in meta.json is in yuan. The script publishes folders in directory
+order and waits 65 seconds between items, which covers the token bucket budget
+of one write per minute.
 
-跑法：
+Usage:
     python examples/publish_from_folder.py listings/
 
-先用 `gf auth login <cookies.json>` 导入登录态。
+Import the login state first with `gf auth login <cookies.json>`.
 """
 
 from __future__ import annotations
@@ -63,7 +64,7 @@ def main() -> None:
 
     for i, folder in enumerate(folders):
         if i > 0:
-            time.sleep(65)  # 令牌桶 1 写/分钟 + 缓冲
+            time.sleep(65)  # Token bucket budget is one write per minute, plus slack.
         publish_one(folder)
 
 

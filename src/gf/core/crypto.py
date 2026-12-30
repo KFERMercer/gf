@@ -1,7 +1,8 @@
-"""Cookie 加密存储。Fernet (AES-128-CBC + HMAC-SHA256) + PBKDF2 机器密钥。
+"""Encrypt cookie files with Fernet (AES-128-CBC, HMAC-SHA256) and a PBKDF2 machine key.
 
-密钥从 hostname + username 派生，无需用户输入密码。
-同一机器每次派生相同密钥，跨机器密钥不同（cookie 文件不可迁移）。
+The key derives from the hostname and the username, so no password is needed. The same
+machine derives the same key every time, and another machine derives a different one, so
+a cookie file does not move between machines.
 """
 from __future__ import annotations
 
@@ -20,7 +21,8 @@ _ITERATIONS = 480_000
 
 @lru_cache(maxsize=1)
 def _derive_key(identity: str) -> bytes:
-    """同一身份的密钥不变，一次命令多次读写登录态时只派生一次。"""
+    """One identity always derives the same key, so a command that touches the login state
+    several times derives it once."""
     dk = hashlib.pbkdf2_hmac("sha256", identity.encode(), _SALT, _ITERATIONS)
     return base64.urlsafe_b64encode(dk)
 

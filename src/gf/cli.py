@@ -1,4 +1,4 @@
-"""Typer 入口。扫描 registry → 按 namespace 聚合为子命令树 → 统一注入 --format。"""
+"""Typer entry point: scan the registry, group commands by namespace, and inject --format."""
 from __future__ import annotations
 
 import sys
@@ -25,7 +25,7 @@ app.add_typer(sandbox_app, name="sandbox")
 
 
 class _ItemUpdateCommand(TyperCommand):
-    """将 --images 后连续的路径展开为 Typer 的重复选项。"""
+    """Expand the paths that follow --images into repeated Typer options."""
 
     def parse_args(self, ctx, args):
         expanded = []
@@ -56,9 +56,9 @@ def _format_option() -> typer.Option:
 
 
 def _wrap(cmd: Command):
-    """把 registry 里的函数包装成 Typer 回调，注入 --format 并统一渲染/异常处理。"""
+    """Wrap a registry function as a Typer callback with --format, rendering, and error handling."""
 
-    # 直接复用原函数的签名，加一个 --format
+    # Reuse the command signature and add --format to it.
     import functools
     import inspect
 
@@ -90,7 +90,6 @@ def _wrap(cmd: Command):
             raise typer.Exit(code=1) from e
         render(result, fmt=fmt, columns=cmd.columns or None)
 
-    # 重建签名以让 Typer 正确推导
     new_params = list(sig.parameters.values()) + [
         inspect.Parameter(
             "format",
@@ -100,14 +99,14 @@ def _wrap(cmd: Command):
         )
     ]
     wrapper.__signature__ = sig.replace(parameters=new_params)  # type: ignore[attr-defined]
-    # 新版 Typer 优先读 __annotations__；functools.wraps 复制的原注解没有上面加的 Argument 标记。
+    # Typer reads __annotations__ first. functools.wraps copies the original
+    # annotations, which lack the Argument marker added above.
     wrapper.__annotations__ = {p.name: p.annotation for p in new_params}
     return wrapper
 
 
 def build_app() -> typer.Typer:
     discover()
-    # namespace → Typer sub
     subs: dict[str, typer.Typer] = defaultdict(lambda: typer.Typer(no_args_is_help=True))
 
     by_ns: dict[str, list[Command]] = defaultdict(list)
@@ -132,14 +131,14 @@ def build_app() -> typer.Typer:
 
 @app.command(name="version")
 def version_cmd():
-    """打印版本号。"""
+    """Print the version number."""
     from gf import __version__
     print(f"gf-cli {__version__}")
 
 
 @app.command(name="list-commands")
 def list_commands(format: str = Format.TABLE.value):  # noqa: A002
-    """列出所有已注册命令（调试用）。"""
+    """List every registered command. Meant for debugging."""
     discover()
     rows = [
         {
@@ -153,7 +152,7 @@ def list_commands(format: str = Format.TABLE.value):  # noqa: A002
     render(rows, fmt=Format(format), columns=["command", "description", "strategy", "write"])
 
 
-# 模块导入时即构建（Typer scripts 需要 top-level app）
+# Build at import time because the Typer script entry point needs a top-level app.
 build_app()
 
 

@@ -1,9 +1,11 @@
-"""IM accessToken 获取/刷新。对应 mtop.taobao.idlemessage.pc.login.token。
+"""Fetch and refresh the IM accessToken from mtop.taobao.idlemessage.pc.login.token.
 
-用于 WebSocket 鉴权（/reg 阶段）。不同于 HTTP 的 _m_h5_tk，这个 token 是给 IM 长连用的。
+The token authenticates the WebSocket connection during the /reg handshake. It differs
+from the HTTP _m_h5_tk token and serves only the IM long connection.
 
-accessToken 会被缓存到状态目录下的 im_token.json（TTL 由 GOOFISH_TOKEN_TTL 控制，默认 30 分钟）。
-闲鱼风控对 `mtop.taobao.idlemessage.pc.login.token` 比较敏感，高频调用会 RGV587。
+The token is cached in im_token.json under the state directory. Its TTL comes from
+GOOFISH_TOKEN_TTL and defaults to 30 minutes. Risk control treats this API as sensitive;
+frequent calls trigger RGV587.
 """
 
 import json
@@ -21,11 +23,12 @@ from gf.core.session import Session
 
 IM_APP_KEY = "444e9908a51d1cb236a27862abc769c9"
 TOKEN_CACHE = paths.state_dir() / "im_token.json"
-DEFAULT_TTL = 30 * 60  # 30 分钟，远低于真实 token 过期（观察约 2h）
+DEFAULT_TTL = 30 * 60  # 30 minutes, well below the real token expiry of about 2 hours.
 
 
-# 持锁方可能经历 30 秒签发请求、浏览器刷新登录态和一次重试；等待方应复用其结果，
-# 而不是提前超时后各自再调用风控敏感的签发接口。
+# The lock holder may spend 30 seconds on the token request, a browser login refresh,
+# and a retry. Waiters should reuse its result instead of timing out early and each
+# calling the risk-sensitive token API again.
 _LOCK_WAIT_SECONDS = 120
 
 
@@ -60,11 +63,13 @@ def _save_cache(unb: str, device_id: str, token: str) -> None:
 
 
 def get_access_token(session: Session, *, force_refresh: bool = False) -> str:
-    """取 WebSocket 用的 accessToken（按 unb + device_id 匹配并在文件锁内防并发重复签发）。
+    """Return the WebSocket accessToken for the session.
 
-    优先级：环境变量 GOOFISH_IM_TOKEN > 文件缓存 > 调用 mtop 接口。
-    支持注入原因：`mtop.taobao.idlemessage.pc.login.token` 风控非常敏感，
-    完成滑块后 web 端自己持有的 token 可以直接拷出来塞给 CLI 用。
+    Match the cache by unb and device_id and hold a file lock so concurrent callers do
+    not issue duplicate tokens. Resolution order: GOOFISH_IM_TOKEN, the file cache, then
+    the mtop API. The environment override exists because the token API is sensitive to
+    risk control; a token held by the web page after a slider check can be copied
+    straight into the CLI.
     """
     env_token = os.environ.get("GOOFISH_IM_TOKEN", "").strip()
     if env_token:
@@ -98,7 +103,10 @@ def get_access_token(session: Session, *, force_refresh: bool = False) -> str:
 
 
 def refresh_login(session: Session) -> dict[str, Any]:
-    """刷新登录态（轻量 ping），长连常驻时 10 分钟调一次避免掉线。"""
+    """Refresh the login state with a lightweight ping.
+
+    Long-lived connections call this every 10 minutes to avoid dropping offline.
+    """
     return call(
         session,
         api="mtop.taobao.idlemessage.pc.loginuser.get",

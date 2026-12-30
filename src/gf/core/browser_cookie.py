@@ -1,16 +1,15 @@
-"""从本机浏览器直接读取闲鱼登录态。
+"""Read the Goofish login state from a local browser.
 
-参考 xiaohongshu-cli 的 auto-detect 设计——底层用 browser_cookie3 覆盖所有主流
-浏览器（Chrome / Edge / Brave / Chromium / Opera / OperaGX / Vivaldi / Arc /
-Firefox / LibreWolf / Safari），无需手写 Keychain / DPAPI 解密。
+`browser_cookie3` covers the mainstream browsers, so no manual Keychain or DPAPI
+decryption is needed. Reading the cookie database from disk also works while the
+browser is closed, which fits a CLI.
 
-对应 opencli 的 Strategy.COOKIE——复用已登录的浏览器会话，让用户不用手动
-从 DevTools 导出 JSON。区别在于 opencli 走 CDP 连"运行中的 Chrome"，我们走
-磁盘直读（不需要浏览器处在运行状态，更适合 CLI 场景）。
+Two extraction paths run in order:
 
-双路兜底：
-1. in-process：直接 import + 调 browser_cookie3 —— 最快，大部分场景够用
-2. subprocess：fork 子进程跑，规避某些环境下 macOS Keychain 对主进程的限制
+1. in-process: import `browser_cookie3` and call the loader directly. This is the
+   fastest path and covers most cases.
+2. subprocess: fork a child process. macOS can scope Keychain access differently for
+   the main process and a child, so this path recovers cases the first path misses.
 """
 from __future__ import annotations
 
@@ -25,36 +24,40 @@ from loguru import logger
 
 from .cookie_types import CookieRecord
 
-# 闲鱼/淘系登录态涉及的域。browser_cookie3 的 domain_name 是子串匹配，
-# 传 goofish.com 能覆盖 .goofish.com / www.goofish.com。为了不漏掉散落在
-# 淘系其它子域的关键 cookie（unb/_m_h5_tk 历史上就跨 .taobao.com），
-# 我们分别拉一遍后合并。
+# Domains that carry Goofish and Taobao login state. `browser_cookie3` matches
+# domain_name as a substring, so `goofish.com` also covers `.goofish.com` and
+# `www.goofish.com`. Key cookies such as `unb` and `_m_h5_tk` also sit on other Taobao
+# subdomains, so both domains are queried and merged.
 GOOFISH_DOMAINS = ("goofish.com", "taobao.com")
 
-# cookie 入库前的域名白名单。in-process 和 subprocess 两条路径都用这个常量，
-# 保证两条路径筛出的字段集一致（避免漂移导致同一浏览器两次抽取结果不同）。
+# Host allowlist applied before cookies are stored. Both extraction paths use this
+# constant so they select the same field set.
 ALLOWED_HOSTS = (
     "goofish.com", "taobao.com", "tmall.com",
     "alibaba.com", "alicdn.com", "aliyun.com", "mmstat.com",
 )
 
-# 至少要拿到这些字段才算"登录态有效"
+# A login state counts as valid only when these keys are present.
 REQUIRED_KEYS = ("unb", "_m_h5_tk")
 
 
 class BrowserCookieError(Exception):
-    """读取浏览器 cookie 失败的细分场景。不直接抛给最终用户——
-    上层 Session.load / auth login 应捕获后再转成 AuthRequiredError。"""
+    """A specific failure while reading browser cookies.
+
+    Do not raise it to the end user. `Session.load` and `auth login` catch it and turn
+    it into `AuthRequiredError`.
+    """
 
 
-# ── browser_cookie3 反射：枚举可用浏览器 ──────────────────────────────────
+# browser_cookie3 reflection: list the usable browsers
 
 @functools.lru_cache(maxsize=1)
 def available_browsers() -> tuple[str, ...]:
-    """列出 browser_cookie3 支持、且接受 domain_name 参数的 loader 名称。
+    """List loaders that `browser_cookie3` exposes and that accept `domain_name`.
 
-    反射方式比硬编码稳——browser_cookie3 升级加/减浏览器自动同步。
-    过滤掉 `load`（它内部自己遍历所有浏览器，和我们的 auto 模式功能重叠）。
+    Reflection keeps this list in sync when `browser_cookie3` adds or removes browsers.
+    `load` is filtered out because it already iterates every browser, which overlaps the
+    auto mode.
     """
     import inspect
 
@@ -81,20 +84,21 @@ def _get_loader(browser: str):
     return loader
 
 
-# ── 单个浏览器的 in-process / subprocess 双路 ────────────────────────────
+# Per-browser extraction: in-process, then subprocess
 
 def _extract_in_process(browser: str) -> list[dict[str, str]] | None:
-    """直接 import browser_cookie3 调 loader。
+    """Import `browser_cookie3` and call the loader in this process.
 
-    注意：对 `BrowserCookieError`（未知浏览器名）会直接 re-raise，让调用方
-    区分"浏览器不认识"和"浏览器没登录态"两种情况——不然用户传 --browser foobar
-    会得到误导性的"没找到有效登录态"。
+    A `BrowserCookieError` for an unknown browser name re-raises, so the caller can tell
+    "unknown browser" apart from "no login state in this browser". Otherwise
+    `--browser foobar` would report a misleading "no valid login state".
     """
-    loader = _get_loader(browser)  # 未知浏览器 → re-raise
+    loader = _get_loader(browser)
 
     try:
         jars = [loader(domain_name=domain) for domain in GOOFISH_DOMAINS]
-    except Exception as e:  # noqa: BLE001 — 浏览器没装/DB 锁/密钥解密失败都走这里
+    # A missing browser, a locked cookie database, and a failed decryption land here.
+    except Exception as e:  # noqa: BLE001
         logger.trace(f"{browser} in-process 抽取失败：{e}")
         return None
 
@@ -102,11 +106,12 @@ def _extract_in_process(browser: str) -> list[dict[str, str]] | None:
 
 
 def _extract_via_subprocess(browser: str) -> list[dict[str, str]] | None:
-    """fork 子进程跑 browser_cookie3。macOS Keychain 对主进程和子进程的
-    授权作用域有时不一致，子进程兜底能救一些 Edge Case（也是 xhs-cli 的做法）。
+    """Run `browser_cookie3` in a forked child process.
 
-    allowed_hosts 通过 argv 传进子进程，和 _jars_to_dict 用同一个常量，避免
-    两条路径筛出的字段集漂移。
+    macOS can scope Keychain access differently for the main process and a child, so
+    this path recovers cases the in-process path misses. `allowed_hosts` goes to the
+    child through argv and reuses the same constant as `_jars_to_dict`, so both paths
+    select the same fields.
     """
     script = '''
 import json, sys
@@ -170,9 +175,9 @@ print(json.dumps({"cookies": {r["name"]: r["value"] for r in out}, "_v2": out}))
 
 
 def _jars_to_dict(jars: list[Any]) -> list[CookieRecord]:
-    """从多个 CookieJar 合并筛出阿里系域 cookie，保留 domain+path 来源。
+    """Merge cookies from several CookieJars, keeping only Alibaba domains.
 
-    返回 list[CookieRecord]，按 (name, domain, path) 去重。
+    Returns `list[CookieRecord]` deduplicated by (name, domain, path).
     """
     seen: set[tuple[str, str, str]] = set()
     out: list[CookieRecord] = []
@@ -194,11 +199,12 @@ def _jars_to_dict(jars: list[Any]) -> list[CookieRecord]:
 
 
 def _try_browser(browser: str) -> dict[str, str] | None:
-    """顺序走 in-process → subprocess。任一路径拿到 REQUIRED_KEYS 就返回。
+    """Try in-process, then subprocess, and return the first path that yields REQUIRED_KEYS.
 
-    包住 _extract_in_process 的 BrowserCookieError —— auto 模式下反射出的
-    名字肯定存在，不会触发；指定 browser 模式由 extract_goofish_cookies
-    先校验，也不会到这。兜底：万一进来了就当成"该浏览器没有"。
+    This wraps `BrowserCookieError` from `_extract_in_process`. Auto mode only uses
+    reflected names, so it cannot happen there, and an explicit browser is validated by
+    `extract_goofish_cookies` first. The handler is a fallback: if it runs, treat the
+    browser as having no login state.
     """
     try:
         cookies = _extract_in_process(browser)
@@ -217,26 +223,28 @@ def _is_valid(cookies: list[dict[str, str]] | dict[str, str]) -> bool:
     return all(k in flat and flat[k] for k in REQUIRED_KEYS)
 
 
-# ── 对外主入口 ────────────────────────────────────────────────────────────
+# Public entry point
 
 def extract_goofish_cookies(
     browser: str = "auto",
     *,
     max_workers: int = 4,
 ) -> tuple[str, list[CookieRecord]]:
-    """抽闲鱼登录态。
+    """Extract the Goofish login state.
 
-    返回 (browser_name, cookies)。
+    Returns (browser_name, cookies).
 
     browser:
-      - 'auto'：并发尝试所有已装浏览器，第一个拿到有效 cookie 的就用
-      - 具体浏览器名（chrome / edge / brave / safari / firefox / ...）
+      - 'auto': probe every installed browser concurrently and use the first valid
+        result.
+      - a browser name such as chrome, edge, brave, safari, or firefox.
 
-    REQUIRED_KEYS 缺失 → 抛 BrowserCookieError，由上层转成 AuthRequiredError。
-    未知浏览器名 → 直接抛 BrowserCookieError（不当成"没登录态"误导用户）。
+    Raises BrowserCookieError when REQUIRED_KEYS are missing; the caller turns that into
+    AuthRequiredError. An unknown browser name raises BrowserCookieError directly
+    instead of reporting a misleading "no login state".
     """
     if browser != "auto":
-        # 先做一次名字校验，让"浏览器名不对"和"没登录态"报错分开
+        # Check the name first, so a bad browser name does not read as a missing login.
         _get_loader(browser)
         cookies = _try_browser(browser)
         if cookies:
@@ -253,10 +261,10 @@ def extract_goofish_cookies(
             "请确认安装：`pip install browser-cookie3`。"
         )
 
-    # 并发试所有浏览器，拿到第一个成功的立刻返回。
-    # 不用 `with ThreadPoolExecutor(...) as pool` —— 退出 with 时会 shutdown(wait=True)，
-    # 让 return 等所有浏览器跑完（即使 cancel 过），违背 FIRST_COMPLETED 的初衷。
-    # 手动管理 + cancel_futures=True 才能真正快速返回。
+    # Probe every browser concurrently and return on the first success. A `with
+    # ThreadPoolExecutor(...)` block is not used: leaving it calls shutdown(wait=True),
+    # which blocks the return until every browser finishes even after cancellation. The
+    # pool is managed by hand with cancel_futures=True so the return is immediate.
     pool = ThreadPoolExecutor(max_workers=min(max_workers, len(browsers)))
     try:
         future_to_browser = {pool.submit(_try_browser, b): b for b in browsers}
@@ -269,7 +277,7 @@ def extract_goofish_cookies(
                     pool.shutdown(wait=False, cancel_futures=True)
                     return future_to_browser[fut], cookies
     finally:
-        # 无论成功与否，确保 pool 不会让调用者 hang 住
+        # Shut down the pool on every path so a caller never hangs.
         pool.shutdown(wait=False, cancel_futures=True)
 
     tried = ", ".join(browsers)

@@ -1,4 +1,7 @@
-"""消息页读取：复用已就绪的连接，保留身份、消息 ID 和活动时间。"""
+"""Read message pages over a connection that is already ready.
+
+Keeps identity, message ids, and activity times in the parsed output.
+"""
 
 from __future__ import annotations
 
@@ -28,17 +31,19 @@ from gf.core.ws import (
     wait_ready,
 )
 
-# 同一连接上同时在途的消息页请求数。实测 8 路连续两次运行会被服务端以 code=400 限流。
+# In-flight page requests per connection. The server rejects more than a few
+# concurrent requests with code 400; three is the safe ceiling.
 _RECENT_CONCURRENCY = 3
 _PAGE_TIMEOUT = 10.0
 _REJECT_BACKOFF = 1.0
 _SHANGHAI_TZ = timezone(timedelta(hours=8))
-# 系统提示（contentType 14）的文案可能内嵌 <a> 链接标签。
+
+# System notices (contentType 14) may embed <a> link tags in the text.
 _TAG_RE = re.compile(r"<[^>]*>")
 
 
 def format_timestamp_iso(ts_ms: int | None) -> str | None:
-    """将毫秒时间戳转为东八区可读 ISO-8601 字符串。"""
+    """Convert a millisecond timestamp to a readable ISO-8601 string in UTC+8."""
     if ts_ms is None:
         return None
     try:
@@ -48,7 +53,11 @@ def format_timestamp_iso(ts_ms: int | None) -> str | None:
 
 
 def summarize_message(payload: Any) -> tuple[str, str, list[str]]:
-    """提取消息类型（text/image/trade_card/tip/other）、可读摘要和图片 URL 列表，供 history 与 list-chats 共用。"""
+    """Extract the message kind, a readable summary, and image URLs.
+
+    The kind is one of text, image, trade_card, tip, or other. Both history and
+    list-chats use this.
+    """
     if not isinstance(payload, dict):
         return "other", str(payload or ""), []
     text_obj = payload.get("text")
@@ -84,7 +93,7 @@ def summarize_message(payload: Any) -> tuple[str, str, list[str]]:
 
 
 def normalize_id(value: Any) -> str:
-    """LWP 与 HTTP 使用同一不带域后缀的标识。"""
+    """Both LWP and HTTP use the bare id without the @goofish suffix."""
     return str(value or "").removesuffix("@goofish").strip()
 
 
@@ -194,7 +203,11 @@ async def read_page(ws: Any, cid: str, cursor: Any, page_size: int) -> dict[str,
 
 
 async def _dispatch_acks(ws: Any, waiting: dict[str, asyncio.Future[dict[str, Any]]]) -> None:
-    """连接上唯一的接收者：按 mid 把响应交给对应请求，其余下行帧回 ack。"""
+    """The connection's only receiver.
+
+    Hands each reply to the request that waits for its mid and acks every other
+    inbound frame.
+    """
     while True:
         frame = await _recv_json(ws, timeout=3.0)
         if frame is None:
@@ -228,7 +241,9 @@ async def read_history(
                 body = await read_page(ws, cid, cursor, count)
                 for model in body["userMessageModels"]:
                     item = parse_message(model, cid)
-                    # 缺少服务端 ID 时保留每次出现，不能以相同正文/时间推断同一消息。
+
+                    # Keep every occurrence when the server id is missing. Equal
+                    # text and time do not make one message.
                     key = item["message_id"] or ("missing_id", len(messages))
                     messages[key] = item
                 if (limit and len(messages) >= limit) or body.get("hasMore") not in (1, "1", True):
@@ -247,7 +262,11 @@ async def read_history(
 async def recent_messages(
     session: Session, cids: list[str], timeout: float = 30.0
 ) -> tuple[dict[str, list[dict[str, Any]]], dict[str, str]]:
-    """单连接有限并发取各会话最近一页；失败保留已读摘要，并明确未完成的会话。"""
+    """Fetch the newest page of each conversation over one connection.
+
+    Concurrency is bounded. Summaries read before a failure survive, and the
+    conversations that did not finish are reported.
+    """
     histories: dict[str, list[dict[str, Any]]] = {}
     errors: dict[str, str] = {}
     pending = list(dict.fromkeys(normalize_id(cid) for cid in cids))
@@ -278,14 +297,18 @@ async def recent_messages(
                     finally:
                         waiting.pop(mid, None)
 
-            # 接收者只会因连接断开而结束；它或任一请求异常时立即失败，不让其余请求各等一次超时。
+            # The receiver ends only when the connection drops. If it or any
+            # request raises, fail at once instead of letting the rest wait out
+            # their timeouts.
             receiver = asyncio.create_task(_dispatch_acks(ws, waiting))
 
             async def read_all() -> None:
                 await asyncio.gather(*readers)
                 if not rejected:
                     return
-                # 疑似限流：退避后逐个重试一次；再被拒绝就停手，保留其余会话的失败状态。
+
+                # Suspected rate limiting: back off, retry one at a time once,
+                # and stop on the next rejection, keeping the other failures.
                 retry = rejected.copy()
                 rejected.clear()
                 await asyncio.sleep(_REJECT_BACKOFF)

@@ -1,4 +1,4 @@
-"""合并 HTTP 与有界 WS 会话发现，读取最近消息后按真实活动时间排序。"""
+"""Merge HTTP and bounded WebSocket session discovery, then sort by real activity time."""
 
 from __future__ import annotations
 
@@ -148,7 +148,9 @@ async def _snapshot(
     participants: dict[str, list[str]] = {}
     errors: list[dict[str, str]] = []
     discovered = 0
-    # 未指定时长：积压推送到齐即止；显式指定则监听满时长，便于捕捉期间的新会话。
+
+    # Without an explicit duration, stop when the backlog settles. With one, listen
+    # for the full duration to catch sessions created during the call.
     duration = _DEFAULT_WATCH_SECS if watch_secs is None else watch_secs
     if duration:
         try:

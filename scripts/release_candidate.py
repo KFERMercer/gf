@@ -1,4 +1,4 @@
-"""只为本仓库机器人生成的发布 PR 输出候选，验证 SHA 后再合并。"""
+"""Emit a candidate for the bot release PR, then merge it after verifying the SHA."""
 from __future__ import annotations
 
 import argparse

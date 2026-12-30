@@ -1,6 +1,6 @@
-"""location default — 获取默认发布地址。
+"""Get the account's default publish location.
 
-接口：mtop.taobao.idle.local.poi.get v1.0
+Calls mtop.taobao.idle.local.poi.get v1.0.
 """
 
 from typing import Any

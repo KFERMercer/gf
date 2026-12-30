@@ -1,17 +1,22 @@
-"""search — 搜索闲鱼商品。对标 OpenCLI `xianyu/search.js`。
+"""Search Xianyu items in a browser.
 
-思路：打开 `https://www.goofish.com/search?q=xxx` 让页面自己渲染，autoScroll 触发
-懒加载，再在 page context 里跑 DOM 选择器提卡片。观察页面实际发出的搜索响应及其控制字段，DOM 用于分页与异常观察。
-搜索不另行直签，也不把页面推荐当作查询命中。
+Open https://www.goofish.com/search?q=... and let the page render itself.
+auto_scroll triggers lazy loading, then DOM selectors extract the cards in the page
+context. Observe the actual search response and its control fields; the DOM covers
+pagination and anomaly detection. Search is not signed directly, and page
+recommendations are not treated as query hits.
 
-分页（2026-08 实测）：搜索页**不是无限滚动**——窄查询滚动到底卡片数不再增长；
-翻页靠 DOM 里的 `search-pagination-container`（宽查询下 1..50 页），点击右箭头后
-SPA 内部重渲染、URL 不变，`?page=N` URL 参数被服务端忽略。所以跨页抓取 = 点击
-翻页箭头 + 按 item_id 去重累积，终止条件：达到 --pages 上限 / 右箭头 disabled /
-连续一页无新增（防御）；跨页失败同时返回部分数据及非成功状态。
+Pagination: the search page is not infinite scroll. On narrow queries, scrolling to
+the bottom stops increasing the card count. Paging uses the DOM
+`search-pagination-container` (pages 1 to 50 for broad queries). Clicking the right
+arrow re-renders the SPA and leaves the URL unchanged; the server ignores a
+`?page=N` URL parameter. Cross-page collection clicks the next arrow, accumulates
+items by item_id, and stops when the --pages limit is reached, the right arrow is
+disabled, or a page adds no new item (defensive). A failure mid-way still returns
+partial data with a non-success status.
 
-字段参考 OpenCLI：`item_id / rank / title / price / original_price / condition /
-brand / location / badge / url / extra`。
+Fields: item_id, rank, title, price, original_price, condition, brand, location,
+badge, url, extra.
 """
 from __future__ import annotations
 
@@ -26,23 +31,28 @@ from gf.core.browser import auto_scroll, goofish_page
 from gf.core.errors import AuthRequiredError, GoofishError, PartialResultError
 from gf.core.search_data import normalize_search
 
-# limit 是**跨页总上限**（去重后条数）。站点每页 30 卡，50 页满配远超此值，
-# 200 是运行时上限（每页 ~4s，200 条 ≈ 7 页 ≈ 40s）。
+# limit is the total cap across pages after deduplication. The site shows 30 cards
+# per page, and 50 pages far exceed this value. 200 is the runtime cap (about 4s per
+# page, so 200 items is about 7 pages or 40s).
 MAX_LIMIT = 200
 DEFAULT_LIMIT = 20
-MAX_PAGES = 50  # 与站点分页控件一致（实测 1..50）
-# 0 卡片 + 非 empty/blocked 时判定为疑似瞬时登录墙（同一 cookie 注入实测时好时坏），
-# 总尝试次数（含首次）。重试前短暂退避，避免连续两枪都打在风控瞬间。
+MAX_PAGES = 50  # Matches the site's pagination control (pages 1 to 50).
+
+# A page with 0 cards and no empty/blocked marker is a suspected transient login
+# wall (the same cookie injection sometimes succeeds and sometimes fails). This is
+# the total attempt count, including the first. Back off briefly before retrying.
 AUTH_WALL_ATTEMPTS = 2
-# 点击翻页后的兜底等待；主等待靠"首卡片 id 变化"事件，这里只兜渲染卡住的底
+
+# Fallback wait after clicking the next arrow; the main wait is the "first card id
+# changed" event. This only covers a stuck render.
 PAGE_STABLE_MS = 2000
 
 
 def _should_retry(payload: dict[str, Any]) -> bool:
-    """零卡片且明确 requiresAuth 时才重试（瞬时登录墙兜底）。
+    """Retry only when zero cards and requiresAuth is set (transient login wall).
 
-    #28 合并后的契约：其他零卡片形态（未知页面结构等）不重试，
-    直接交给 `_raise_for_failed_page` 按语义抛错。
+    Other zero-card shapes (unknown page structure and so on) do not retry; they
+    reach `_raise_for_failed_page` and raise by semantics.
     """
     return not payload.get("items") and bool(payload.get("requiresAuth"))
 
@@ -73,7 +83,7 @@ def _build_search_url(query: str) -> str:
     return f"https://www.goofish.com/search?q={quote(query)}"
 
 
-# 页面上下文里跑的 JS。
+# JS that runs in the page context.
 _EXTRACT_JS = r"""
 (limit) => (async () => {
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -150,7 +160,8 @@ _EXTRACT_JS = r"""
 })()
 """
 
-# 翻页控件状态：右箭头是否可用 + 分页盒里的最大页码（实测 1..50，"..." 是非数字盒）
+# Pager state: whether the right arrow is enabled and the largest page number in
+# the pager (pages 1 to 50; "..." is not a numeric box).
 _PAGINATION_JS = r"""
 () => {
   const boxes = [...document.querySelectorAll('[class*="page-box"]')]
@@ -166,8 +177,10 @@ _PAGINATION_JS = r"""
 }
 """
 
-# 翻页是 SPA 重渲染（URL 不变）。点完右箭头等"首卡片 id 变化"，最多 8s；
-# 超时返回 false（大概率是最后一页重渲染失败或内容未变，交给上层去重兜底）。
+# Paging is an SPA re-render; the URL stays the same. After clicking the right
+# arrow, wait for the first card id to change, up to 8s. A timeout returns false
+# (the last page probably failed to re-render or the content did not change); the
+# caller deduplicates and handles it.
 _WAIT_PAGE_CHANGE_JS = r"""
 (prevFirstId) => new Promise((resolve) => {
   const start = Date.now();
@@ -184,7 +197,10 @@ _WAIT_PAGE_CHANGE_JS = r"""
 
 
 class _SearchPage:
-    """响应同时绑定真实 keyword/pageNumber 与请求发起代次，拒绝旧页迟到结果。"""
+    """Bind each response to the real keyword, pageNumber, and request generation.
+
+    Late results from old pages are rejected.
+    """
 
     def __init__(self, page: Any):
         self.page = page
@@ -269,7 +285,7 @@ async def _extract_page(page: Any) -> dict[str, Any]:
 
 
 def _first_card_id(items: list[dict[str, Any]]) -> str:
-    """当前页首卡 id——翻页等待的"内容已变化"基准。"""
+    """Return the first card id on the current page, used as the paging change baseline."""
     for it in items:
         item_id = _item_id_from_url(it.get("url", ""))
         if item_id:
@@ -278,13 +294,18 @@ def _first_card_id(items: list[dict[str, Any]]) -> str:
 
 
 def _raise_for_failed_page(payload: dict[str, Any]) -> None:
-    """首页级失败（0 卡片）按原语义抛错；翻页途中的失败由调用方保留部分数据并报告失败。"""
+    """Raise for first-page failure (0 cards).
+
+    Mid-pagination failures keep partial data and are reported by the caller.
+    """
     items = payload.get("items") or []
     if payload.get("schema_unknown"):
         raise GoofishError("未观察到可确认的搜索响应结构，不能把推荐卡片当搜索命中")
     if payload.get("response_error") and not payload.get("requiresAuth") and not payload.get("blocked"):
         raise GoofishError("搜索服务拒绝请求")
-    # "登录后" 在页脚也会出现——只有在"没拿到卡片 && 命中关键词"时才判定 auth 失败
+
+    # The requiresAuth regex also matches text in the page footer. Treat auth as
+    # failed only when there are no cards and the auth keyword matched.
     if not items and payload.get("requiresAuth"):
         raise AuthRequiredError("www.goofish.com 搜索结果页要求登录，cookies 可能失效")
     if not items and payload.get("blocked"):
@@ -306,16 +327,18 @@ async def _walk_pages(
     limit: int,
     failures: list[dict] | None = None,
 ) -> tuple[int, int | None, str]:
-    """翻页状态机：点右箭头 → 等重渲染 → 去重累积。
+    """Drive pagination: click the right arrow, wait for re-render, and collect new items.
 
-    返回 (fetched_pages, total_pages, stopped_reason)。任何翻页途中的
-    Playwright 异常（SPA 重渲染销毁执行上下文等）会保留已累积数据并记录失败——
-    调用方拿到已累积的部分结果，stopped_reason 说明终止原因。
+    Returns (fetched_pages, total_pages, stopped_reason). A Playwright error during
+    pagination (for example, the SPA re-render destroying the execution context)
+    keeps collected data and records the failure. The caller receives the partial
+    result and stopped_reason explains the stop.
 
-    锚点（cur_first_id）始终取**未过滤**的下一页 payload 首卡：
-    fresh 是去重后的列表，若下一页首卡与上一页重复，它会被过滤掉，
-    用 fresh 的首卡做锚点会与 DOM 实况脱节，导致 page-change 等待
-    假阳性、提前终止（review P1-2）。
+    anchor_id is always the first card of the unfiltered next payload. fresh is the
+    deduplicated list; if the next page's first card duplicates the previous page, it
+    is filtered out. Using fresh's first card as the anchor drifts from the DOM and
+    makes the page-change wait report success early, which stops pagination
+    prematurely.
     """
     def failure(kind: str, phase: str, exception_type: str = "") -> None:
         if failures is not None:
@@ -332,7 +355,8 @@ async def _walk_pages(
         except Exception as exc:  # noqa: BLE001
             failure("browser_error", "pagination", type(exc).__name__)
             return fetched_pages, total_pages, "error"
-        # 结构突变（None / 非dict）同样按优雅终止处理，不能 AttributeError 穿透
+
+        # A changed shape (None or non-dict) is a graceful stop, not an AttributeError.
         if not isinstance(pag, dict):
             failure("schema_changed", "pagination")
             return fetched_pages, total_pages, "error"
@@ -347,8 +371,10 @@ async def _walk_pages(
             if isinstance(page, _SearchPage):
                 page.begin(page.query, fetched_pages + 1)
             await arrow.click(timeout=5000)
-            # 等待"首卡 id 不再等于上一页 DOM 首卡"。changed=False 是等待超时
-            # （重渲染大概率失败）；先看提取结果再定性。
+
+            # Wait for the first card id to differ from the previous DOM first card.
+            # changed=False means the wait timed out (re-render probably failed), so
+            # inspect the extracted result before classifying.
             changed = await page.evaluate(_WAIT_PAGE_CHANGE_JS, anchor_id)
             await page.wait_for_timeout(PAGE_STABLE_MS)
             nxt = await _extract_page(page)
@@ -362,13 +388,16 @@ async def _walk_pages(
             failure("authentication_required" if nxt.get("requiresAuth") else "blocked" if nxt.get("blocked") else nxt.get("response_error") or "schema_changed", "extract")
             return fetched_pages, total_pages, "blocked" if nxt.get("blocked") else "auth_required" if nxt.get("requiresAuth") else "error"
 
-        # 锚点更新为**未过滤** payload 的首卡（= 本页 DOM 实际首卡）。
-        # fresh 是去重后的列表：若本页首卡与上一页重复，会被过滤掉，
-        # 用 fresh 的首卡会让下一轮等待基准与 DOM �脱节（review P1-2）。
+        # The anchor is the first card of the unfiltered payload (the DOM's actual
+        # first card on this page). fresh is deduplicated: if this page's first card
+        # duplicates the previous page, it is filtered out. Using fresh's first card
+        # makes the next wait baseline drift from the DOM.
         nxt_items = nxt.get("items") or []
         anchor_id = _first_card_id(nxt_items) or anchor_id
-        # item_id 是输出的稳定主键（调用方按它去重/取详情）。解析不出数字 id
-        # 的卡片（?id=abc 等）跨页会重复追加（seen 只记非空 id），直接跳过。
+
+        # item_id is the stable output key (callers use it to deduplicate or fetch
+        # detail). Cards without a numeric id (such as ?id=abc) would be appended on
+        # every page because seen only records non-empty ids; skip them.
         nxt_items = [it for it in nxt_items if _item_id_from_url(it.get("url", ""))]
         fresh = [
             it for it in nxt_items if _item_id_from_url(it.get("url", "")) not in seen
@@ -406,7 +435,8 @@ async def _run(query: str, limit: int, pages: int) -> dict[str, Any]:
 
     async with goofish_page() as raw_page:
         page = _SearchPage(raw_page)
-        # ---- 第 1 页（保留瞬时登录墙重试：整页重新导航）----
+
+        # Page 1 (retry a transient login wall by navigating the whole page again).
         payload: dict[str, Any] | None = None
         for attempt in range(1, AUTH_WALL_ATTEMPTS + 1):
             page.begin(query, 1)
@@ -417,7 +447,6 @@ async def _run(query: str, limit: int, pages: int) -> dict[str, Any]:
             if not isinstance(raw, dict):
                 raise GoofishError("搜索页返回结构非预期")
             payload = raw
-            # 拿到卡片 / 明确的空结果 / 明确的风控页都不需要重试
             if not _should_retry(raw):
                 break
             if attempt < AUTH_WALL_ATTEMPTS:
@@ -429,8 +458,8 @@ async def _run(query: str, limit: int, pages: int) -> dict[str, Any]:
         reported_match_count = payload.get("reported_match_count")
         recommendations_present = payload.get("recommendations_present", False)
 
-        # item_id 是输出的稳定主键：解析不出数字 id 的卡片直接跳过，
-        # 否则同一张坏卡跨页会重复追加（seen 只记非空 id）
+        # item_id is the stable output key; skip cards without a numeric id. seen
+        # only records non-empty ids, so a bad card would repeat across pages.
         for it in payload.get("items") or []:
             item_id = _item_id_from_url(it.get("url", ""))
             if not item_id:
@@ -441,17 +470,19 @@ async def _run(query: str, limit: int, pages: int) -> dict[str, Any]:
             items.append(it)
         fetched_pages = 1
 
-        # ---- 翻页：点右箭头 → 等重渲染 → 去重累积（状态机，见 _walk_pages）----
+        # Pagination state machine (see _walk_pages): click, wait, collect new items.
         fetched_pages, total_pages, stopped_reason = await _walk_pages(
             page, items, seen, fetched_pages, pages, limit, failures
         )
 
-        # 循环提前退出（到 limit / 末页）时补一次终态读取
+        # Read the final state once when the loop exits early at the limit or last page.
         if total_pages is None:
             try:
                 pag = await page.evaluate(_PAGINATION_JS)
                 total_pages = pag.get("totalPages")
-            except Exception:  # noqa: BLE001 — 终态读取失败不影响部分结果
+            except Exception:  # noqa: BLE001
+
+                # A final read failure does not affect partial results.
                 total_pages = None
 
     items = items[:limit]

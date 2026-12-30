@@ -1,24 +1,30 @@
-"""扫码登录——浏览器免密记忆失效时的 auth fallback。
+"""QR-code login, the fallback for when the browser no longer remembers the login.
 
-与 v0.2.3 `core/refresh.py` 的分工：
-- refresh：遇 mtop SESSION_EXPIRED 时**自动**点"快速进入"免密登录，无需用户交互。
-- qr_login：用户免密记忆彻底清空（换机 / 长期不登 / 清 cookie）时，走**扫码**
-  拿一份全新 session。必须显式触发（`auth login --qr`），因为需要用户拿手机。
+`refresh` clicks the one-tap entry by itself when mtop returns SESSION_EXPIRED. QR login
+covers the case where the one-tap memory is gone, such as a new machine, a long break, or
+cleared cookies. It needs the user's phone, so it only runs when `auth login --qr` asks
+for it. Keeping it out of the automatic path preserves the contract of `refresh`: a
+silent renewal that never waits for the user. Both paths exist, and the choice between
+them follows whether the browser still recognizes the user.
 
-不把 QR 塞进 refresh 自动路径的原因：refresh 的合约是"无感续命"，扫码要用户
-参与，时间不可控，违反合约。所以两条路并存，根据"浏览器是否还认识你"自动/手动选。
+On the passport page
+(`passport.goofish.com/mini_login.htm?...&styleType=vertical`), the vertical layout puts
+the QR area and the password area side by side, and `.qrcode-login` is in the DOM on the
+first paint, so no tab switch is needed.
 
-passport 页面（`passport.goofish.com/mini_login.htm?...&styleType=vertical`）的
-vertical 布局里扫码区和密码区并排，`.qrcode-login` 容器首屏就在 DOM 里——不用切 tab。
+Flow:
 
-流程：
-1. 本机用 `goofish_page(cookies={})` 开干净临时 profile；沙箱复用常驻页面，
-   等待新 cookie 或平台账号响应确认，不能把旧 cookie 当作新登录成功
-2. goto `/login` 登录页触发 passport iframe（首页改版后不再自动弹登录框）
-3. 按 URL 轮询 `page.frames` 找 passport frame，等 `.qrcode-login` 渲染 → QR 就绪
-4. 轮询 `context.cookies()`：看见 `_m_h5_tk / unb / cookie2` 全到位说明扫码 +
-   手机端确认都过了，抓快照返回
-5. 超时（默认 120s，`GOOFISH_QR_TIMEOUT` 可调）→ 空 dict，上层报 AuthRequiredError
+1. Local mode opens a clean temporary profile with `goofish_page(cookies={})`. Sandbox
+   mode reuses the resident page and waits for a new cookie or a platform account
+   response, so an old cookie never counts as a fresh login.
+2. `goto` the `/login` page to load the passport iframe. The home page does not open a
+   login dialog by itself.
+3. Poll `page.frames` by URL for the passport frame and wait for `.qrcode-login` to
+   render, which means the QR is ready.
+4. Poll `context.cookies()`. Once `_m_h5_tk`, `unb`, and `cookie2` are all present, the
+   scan and the phone confirmation are done, and the snapshot is returned.
+5. On timeout (120s by default, tunable with `GOOFISH_QR_TIMEOUT`), return an empty list
+   and let the caller raise `AuthRequiredError`.
 """
 
 from __future__ import annotations
@@ -36,23 +42,26 @@ from gf.core.session import resolve_cookie_path, write_cookies_json
 
 HOME_URL = "https://www.goofish.com/login"
 
-# 扫码 + 手机确认后，passport 会下发完整 session cookie。这三个齐了才算真的登上：
-# _m_h5_tk 是 h5 签名、unb 是用户 id、cookie2 是 session token。
+# Passport issues the full session cookie after the scan and the phone confirmation. All
+# three mark a real login: `_m_h5_tk` signs h5 requests, `unb` is the user id, and
+# `cookie2` is the session token.
 _REQUIRED_LOGIN_COOKIES = ("_m_h5_tk", "unb", "cookie2")
 
 _DEFAULT_QR_TIMEOUT = 120
 
 
 async def _find_passport_frame(page: Any, timeout_ms: int = 60000) -> Any:
-    """按 URL 轮询 page.frames 找 passport iframe。
+    """Poll `page.frames` by URL until the passport iframe appears.
 
-    不用 element_handle.content_frame()：iframe 加载中会先 about:blank 再跳到
-    passport 域，期间句柄跨文档失效，报 "Unable to adopt element handle from a
-    different document"。直接轮询 page.frames 按 URL 匹配没有这个问题。
+    `element_handle.content_frame()` is not used: an iframe loads `about:blank` first and
+    then navigates to the passport domain, and the handle goes stale across that document
+    switch with "Unable to adopt element handle from a different document". Polling
+    `page.frames` by URL avoids the problem.
 
-    timeout 给 60s：登录页改版后 passport iframe 挂载明显变慢——实测
-    domcontentloaded ~16s、iframe 元素 ~24s 出现、src 跳到 passport 域 ~39s。
-    旧的 20s 默认会赶在 iframe 就绪前误判"登录页结构又变了"。
+    The 60s budget covers a slow passport mount: the page fires domcontentloaded after
+    about 16s, the iframe element appears after about 24s, and its src reaches the
+    passport domain after about 39s. A 20s default would give up before the iframe is
+    ready.
     """
     deadline = time.monotonic() + timeout_ms / 1000
     while time.monotonic() < deadline:
@@ -64,10 +73,10 @@ async def _find_passport_frame(page: Any, timeout_ms: int = 60000) -> Any:
 
 
 async def _wait_for_qr(page: Any, timeout_ms: int = 15000) -> bool:
-    """等 passport iframe 里扫码区渲染出来（说明可扫）。
+    """Wait until the QR area inside the passport iframe renders, which means it is scannable.
 
-    QR 码容器是 `.qrcode-login`（内嵌 `.qrcode-img` 图片）。注意不是 canvas——
-    passport 页改版后 QR 用 <img> 渲染，老选择器 `.qrcode-login canvas` 永远等不到。
+    The QR container is `.qrcode-login`, which holds a `.qrcode-img` image. Passport
+    renders the QR as an `<img>`, not a canvas, so `.qrcode-login canvas` never matches.
     """
     frame = await _find_passport_frame(page)
     if not frame:
@@ -87,10 +96,11 @@ def _has_all_login_cookies(cookies_list: list[dict[str, Any]]) -> bool:
 
 
 async def _login_via_qr_async(timeout: int) -> list[CookieRecord]:
-    # 延迟 import——单测环境没装 playwright 也能 import 本模块
+    # Imported lazily so this module imports without Playwright installed.
     from gf.core.browser import goofish_page
 
-    # 本机用空 cookie 打开扫码页；沙箱保留常驻会话，允许平台提供快速进入。
+    # Local mode opens the QR page with empty cookies. Sandbox mode keeps the resident
+    # session, where the platform may offer a one-tap entry.
     sandbox = os.environ.get("GOOFISH_DESKTOP_SANDBOX") == "1"
     async with goofish_page(cookies={}, persist_session=False) as page:
         initial = {c["name"]: c["value"] for c in await page.context.cookies()} if sandbox else {}
@@ -127,10 +137,10 @@ async def _login_via_qr_async(timeout: int) -> list[CookieRecord]:
 
             logger.info(f"[qr] 请用手机闲鱼 App 扫码登录（{timeout}s 超时）")
 
-            # timeout 只约束"用户扫码"阶段：登录页改版后 passport iframe 要 ~40s
-            # 才挂载，把页面加载算进 deadline 会吃掉大半扫码时间。
+            # The timeout covers only the scan stage. The passport iframe takes about 40s
+            # to mount, so counting page load in the deadline would eat most of it.
             deadline = time.monotonic() + timeout
-            # 轮询 cookies：扫码 → 手机确认 → passport 下发完整 session 一般 < 5s
+            # Scan, phone confirmation, and the session cookie usually take under 5s.
             while time.monotonic() < deadline:
                 cookies_list = await page.context.cookies()
                 flat = {c["name"]: c["value"] for c in cookies_list}
@@ -164,7 +174,8 @@ async def _login_via_qr_async(timeout: int) -> list[CookieRecord]:
 
 
 def _resolve_timeout(timeout: int | None) -> int:
-    """timeout=None 时读 env；env 未设或非整数时回退默认值（不让 CLI 崩）。"""
+    """Use the argument, else `GOOFISH_QR_TIMEOUT`, else the default. A non-integer value
+    falls back instead of failing the CLI."""
     if timeout is not None:
         return timeout
     raw = os.environ.get("GOOFISH_QR_TIMEOUT")
@@ -178,17 +189,20 @@ def _resolve_timeout(timeout: int | None) -> int:
 
 
 def login_via_qr(*, timeout: int | None = None, persist: bool = True) -> list[CookieRecord]:
-    """阻塞：起 Playwright 让用户扫码，成功返回 CookieRecord 列表（保留 domain/path）并可选写回磁盘。
+    """Block while Playwright waits for the QR scan.
 
-    空列表表示超时或 Playwright 其他异常。找不到浏览器 / 无显示器属于可操作的环境
-    配置问题，直接抛出带提示的异常，而不是被吞成"cookie 缺失"。
+    Returns the `CookieRecord` list with domain and path, and writes it back when
+    `persist` is true. An empty list means a timeout or another Playwright failure.
+    A missing browser or a missing display is an environment problem the user can fix, so
+    it raises instead of being swallowed as "cookie missing".
     """
     timeout = _resolve_timeout(timeout)
     try:
         records = asyncio.run(_login_via_qr_async(timeout))
     except (BrowserDisplayError, BrowserNotFoundError):
         raise
-    except Exception as e:  # noqa: BLE001 — Playwright 起不来等都走这里
+    # A browser that fails to start and similar failures all land here.
+    except Exception as e:  # noqa: BLE001
         logger.warning(f"QR 扫码登录失败：{e}")
         return []
 

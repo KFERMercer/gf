@@ -20,14 +20,14 @@ body:
     id: py
     attributes:
       label: Python 版本
-      placeholder: "3.11 / 3.12"
+      placeholder: "3.11 或 3.12"
     validations:
       required: true
   - type: textarea
     id: repro
     attributes:
       label: 复现步骤
-      description: 请给出最小复现命令（**不要粘贴 cookie**）
+      description: 给出最小复现命令。**不要粘贴 cookie**。
       placeholder: |
         1. `gf auth login ...`
         2. `gf item get 12345`
@@ -50,5 +50,5 @@ body:
     attributes:
       label: 敏感信息检查
       options:
-        - label: 我已经从日志/示例中去除了 cookie、token、_m_h5_tk 等敏感信息
+        - label: 我已从日志和示例中去掉 cookie、token、`_m_h5_tk` 等敏感信息
           required: true

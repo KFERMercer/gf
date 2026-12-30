@@ -1,4 +1,4 @@
-"""擦亮在售商品。"""
+"""Refresh an on-sale item's visibility."""
 
 from typing import Any
 

@@ -1,9 +1,10 @@
-"""统一 mtop 调用模板。抽出 headers/params/sign 流程。
+"""Shared mtop call template for headers, params, and signing.
 
-要点：
-- `t` 取真实毫秒：`int(time.time() * 1000)`，而不是 `int(time.time()) * 1000`（后者末三位恒为 0）
-- 自动识别风控关键字抛 RiskControlError
-- 自动识别令牌过期抛 AuthRequiredError
+The `t` parameter carries real milliseconds, `int(time.time() * 1000)`.
+`int(time.time()) * 1000` would leave the last three digits at zero.
+
+Risk-control keywords raise RiskControlError. Token expiry raises
+AuthRequiredError.
 """
 from __future__ import annotations
 
@@ -72,12 +73,13 @@ def call(
     headers: dict[str, str] | None = None,
     _auto_refresh: bool = True,
 ) -> dict[str, Any]:
-    """调用 mtop 接口。返回原始 JSON。失败抛 GoofishError 子类。
+    """Call an mtop API. Return the raw JSON, or raise a GoofishError subclass.
 
-    `_auto_refresh=True`：遇到 token 层（`FAIL_SYS_TOKEN_EXOIRED`）或 session 层
-    （`FAIL_SYS_SESSION_EXPIRED`）失效时，自动用 Playwright 访问闲鱼首页 + 点
-    passport 弹窗的"快速进入"免密登录刷新 cookie 后重试一次。递归调用时置 False
-    避免死循环。
+    With `_auto_refresh=True`, a token-layer (`FAIL_SYS_TOKEN_EXOIRED`) or
+    session-layer (`FAIL_SYS_SESSION_EXPIRED`) expiry triggers a Playwright visit
+    to the Goofish home page, a click on the passport "快速进入" password-free
+    login, and then one retry with the refreshed cookies. The recursive call
+    sets the flag to False so the retry cannot loop.
     """
     url = f"{MTOP_HOST}/h5/{api}/{version}/"
     t_ms = str(int(time.time() * 1000))
@@ -116,7 +118,10 @@ def call(
         raw = resp.json()
     except ValueError:
         raw = None
-    # 非 200 但带 ret 的网关响应（风控、令牌过期）仍按业务码分类，保留退出码和自动刷新。
+
+    # A non-200 gateway reply that still carries ret (risk control, token
+    # expiry) is classified by business code, so exit codes and auto-refresh
+    # still apply.
     has_ret = isinstance(raw, dict) and isinstance(raw.get("ret"), list) and bool(raw["ret"])
     if resp.status_code != 200 and not has_ret:
         raise GoofishError(f"[{api}] 网关返回 HTTP {resp.status_code}")
@@ -127,10 +132,11 @@ def call(
         if resp.status_code != 200:
             raise GoofishError(f"[{api}] 网关返回 HTTP {resp.status_code}", raw=raw)
     except AuthRequiredError as e:
-        # token 层（_m_h5_tk 过期）和 session 层（cookie2/sgcookie 失效）都可以通过
-        # Playwright goto 闲鱼首页 → 点 passport 弹窗的"快速进入"免密记忆登录恢复。
-        # v0.2.3 起统一由 refresh_cookies_via_browser 处理；`ILLEGAL_ACCESS` 是风控
-        # 层面问题，刷 cookie 也救不了，不在可恢复列表内。
+        # Both the token layer (expired _m_h5_tk) and the session layer (invalid
+        # cookie2/sgcookie) recover through a Playwright visit to the Goofish
+        # home page and a click on the passport "快速进入" password-free login.
+        # refresh_cookies_via_browser handles both. ILLEGAL_ACCESS is risk
+        # control, which a cookie refresh cannot fix.
         if not (_auto_refresh and _is_recoverable_auth_error(e)):
             raise
         from gf.core.refresh import is_enabled, refresh_cookies_via_browser
@@ -139,7 +145,7 @@ def call(
         logger.info(f"[{api}] 检测到登录态失效，尝试 Playwright 免密登录刷新 cookie…")
         if not refresh_cookies_via_browser(session):
             raise
-        # 刷新成功：重试一次，禁用递归自动刷新
+        # Retry once after a successful refresh, with recursive refresh disabled
         return call(
             session, api, data,
             version=version, spm_cnt=spm_cnt,
@@ -150,11 +156,14 @@ def call(
 
 
 def _is_recoverable_auth_error(e: AuthRequiredError) -> bool:
-    """可通过 Playwright 自动刷新恢复的登录态失效错误码。
+    """Auth failure codes that a Playwright refresh can recover.
 
-    - TOKEN_EXOIRED / TOKEN_EMPTY / 令牌过期 → h5_tk 层，goto 首页即续
-    - SESSION_EXPIRED → session 层，点'快速进入'免密记忆登录恢复
-    - ILLEGAL_ACCESS → 风控层，不在此列（救不了）
+    - TOKEN_EXOIRED, TOKEN_EMPTY, and "令牌过期" fail at the h5_tk layer, which
+      opening the home page renews.
+    - SESSION_EXPIRED fails at the session layer. The "快速进入" password-free
+      login recovers it.
+    - ILLEGAL_ACCESS is risk control. A refresh cannot fix it, so it is not
+      listed here.
     """
     msg = str(e)
     return any(kw in msg for kw in (
@@ -166,7 +175,7 @@ def _is_recoverable_auth_error(e: AuthRequiredError) -> bool:
 
 
 def _classify_error(raw: dict[str, Any], api: str) -> None:
-    """根据 ret 字段分类抛异常。只有明确返回 SUCCESS 业务码才放行。"""
+    """Raise the error that matches the ret field. Only explicit SUCCESS passes."""
     if not isinstance(raw, dict):
         raise GoofishError(f"[{api}] 响应格式无效（非 JSON 对象）")
     ret = raw.get("ret")

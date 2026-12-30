@@ -1,4 +1,4 @@
-"""item get — 查询商品详情。接口 mtop.taobao.idle.pc.detail v1.0（只读）"""
+"""Read item detail via mtop.taobao.idle.pc.detail v1.0 (read-only)."""
 
 import asyncio
 import os

@@ -1,4 +1,6 @@
-"""沙箱：只动自己的容器，不回退到本机桌面，登录态不丢不串。"""
+"""The sandbox: it touches only its own container, never falls back to the local
+desktop, and keeps login state intact and isolated.
+"""
 from __future__ import annotations
 
 import json
@@ -22,7 +24,7 @@ runner = CliRunner()
 
 
 class Docker:
-    """按资源名应答 inspect，记录其余命令。"""
+    """Answer inspect by resource name and record every other command."""
 
     def __init__(self):
         self.container = self.volume = None
@@ -128,7 +130,7 @@ def test_restart_drops_old_tabs_but_keeps_the_login(monkeypatch):
     assert [path.name for path in default.iterdir()] == ["Cookies"]
 
 
-# ── 容器内的浏览器 ────────────────────────────────────────
+# ── Browser inside the container ─────────────────────────
 
 
 def login(user, *extra):
@@ -138,7 +140,7 @@ def login(user, *extra):
 
 @pytest.fixture
 def desktop(home, monkeypatch):
-    """常驻浏览器里已登录账号 a，CLI 保存的也是 a。"""
+    """The desktop browser holds account a, and the CLI saved account a."""
     write_cookies_json(home / "cookies.json", login("a"))
     jar = login("a")
 
@@ -215,7 +217,10 @@ async def test_broken_virtual_display_never_opens_a_local_browser(monkeypatch):
 
 @pytest.mark.parametrize("signal", ["新会话", "平台确认"])
 async def test_sandbox_login_waits_for_proof_of_a_new_login(monkeypatch, instant, signal):
-    """常驻浏览器里本来就有旧 cookie，齐全不等于这次扫码成功。"""
+    """The desktop browser already holds old cookies.
+
+    A complete cookie set does not prove that this QR login succeeded.
+    """
     jar, polls = login("a"), []
 
     async def cookies():
@@ -247,7 +252,7 @@ async def test_manual_verification_keeps_the_page_the_user_is_on(monkeypatch):
     page = Tab()
     page.url = "https://www.goofish.com/item?id=123"
     monkeypatch.setattr(interactive, "goofish_page", showing(page))
-    # 用户通过验证后，页面自己收到成功响应。
+    # Once the user passes verification, the page receives the success response.
     monkeypatch.setattr("builtins.print", lambda *_, **__: page.respond(
         Response(request, {"ret": ["SUCCESS::"], "data": {"itemDO": {"itemId": "123"}}})
     ) if page.listeners["response"] else None)

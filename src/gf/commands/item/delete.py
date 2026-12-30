@@ -1,4 +1,4 @@
-"""item delete — 下架商品。接口 com.taobao.idle.item.delete v1.1（写操作）"""
+"""Delist an item via com.taobao.idle.item.delete v1.1 (a write operation)."""
 
 from gf.core import Session, Strategy, command
 from gf.core.mtop import call

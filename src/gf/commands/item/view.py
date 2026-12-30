@@ -1,7 +1,8 @@
-"""item view — 读取商品页自身的响应并校验身份。
+"""Read an item page's own response and validate its identity.
 
-本机与沙箱共用页面响应读取器；取数不依赖页面 JavaScript 上下文。
-平台要求验证时明确报错并保留沙箱页面，由用户亲自处理。
+The local CLI and sandbox share the page response reader; data extraction does not
+depend on the page JavaScript context. When the platform requires verification, the
+command raises a clear error and keeps the sandbox page for the user to handle.
 """
 
 from __future__ import annotations
@@ -72,7 +73,9 @@ async def _run(item_id: str) -> dict[str, Any]:
         async with goofish_page() as page:
             raw = await read_item_page(page, item_id)
     except GoofishError as exc:
-        # 沙箱沿用响应读取器的类型；本机保留原有 CLI 退出码。
+
+        # The sandbox keeps the response reader's exception type; the local CLI
+        # keeps its existing exit codes.
         ret = (exc.raw or {}).get("ret")
         if os.environ.get("GOOFISH_DESKTOP_SANDBOX") == "1" or not ret:
             raise
@@ -106,7 +109,9 @@ async def _run(item_id: str) -> dict[str, Any]:
 )
 def view(item_id: str) -> dict[str, Any]:
     normalized = _normalize_item_id(item_id)
-    # table 渲染依赖 dict；image_urls 是列表（JSON 里保留，table 里压成长度）
+
+    # Table rendering depends on a dict. image_urls stays a list in JSON and is
+    # summarized by length in table.
     result = asyncio.run(_run(normalized))
     result["_image_urls_json"] = json.dumps(result.get("image_urls", []), ensure_ascii=False)
     return result

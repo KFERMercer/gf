@@ -7,8 +7,10 @@ from typing import Any
 
 from gf.core.errors import GoofishError
 
-# 实测 mtop.idle.pc.idleitem.edit：超过 30 个字符（中英文都按 1 个计）会被服务端静默截断，
-# 含 emoji 返回 FAIL_BIZ_ITEM_EDIT_TITLE_HAS_EMOJI。本地提前拒绝，避免标题被悄悄改短。
+# On mtop.idle.pc.idleitem.edit, the server silently truncates titles longer than 30
+# characters, counting each Chinese or English character as one. An emoji returns
+# FAIL_BIZ_ITEM_EDIT_TITLE_HAS_EMOJI. Reject these locally so a title is never shortened
+# without notice.
 TITLE_MAX_CHARS = 30
 _EMOJI_RE = re.compile("[\U0001F000-\U0001FAFF\uFE0F]")
 
@@ -144,8 +146,6 @@ def category_identity(source: dict, existing: list[dict], live: dict | None = No
 
 def _label(pid: str, property_name: str, vid: str, value_name: str,
            channel_id: str, *, clicked: str = "1") -> dict[str, str]:
-    # Shape verified against a live edit and editDetail readback. Publish
-    # acceptance still needs a live spot-check; never infer it from edit success.
     return {"valueId": vid, "channelCateId": channel_id, "isUserClick": clicked,
             "labelType": "common", "from": "newPublishChoice", "text": value_name,
             "propertyId": pid, "properties": f"{pid}##{property_name}:{vid}##{value_name}"}

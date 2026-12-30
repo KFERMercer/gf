@@ -1,12 +1,13 @@
-"""cookie 加载 + requests.Session 管理 + token 提取。
+"""Load cookies, manage the requests session, and extract the token.
 
-登录态解析顺序（从低认知负荷到高）：
-1. cookies.json 存在且有效 → 直接用
-2. cookies.json 不存在 → 从本机浏览器自动导入（auto-detect Chrome/Edge/
-   Brave/Firefox/Safari 等，并发探测，哪个先成功用哪个）
-3. 浏览器也抓不到 → 抛 AuthRequiredError，附带明确的手动兜底提示
+Login state resolves in this order:
 
-环境变量 GOOFISH_NO_CHROME_BOOTSTRAP=1 可关闭自动探测（CI 场景）。
+1. `cookies.json` exists and is valid: use it.
+2. It does not exist: import once from a local browser (Chrome, Edge, Brave, Firefox,
+   Safari, and others), probing concurrently and taking the first success.
+3. The browser yields nothing: raise `AuthRequiredError` with a manual fallback hint.
+
+Set `GOOFISH_NO_CHROME_BOOTSTRAP=1` to disable browser auto-detection, for CI.
 """
 from __future__ import annotations
 
@@ -31,9 +32,10 @@ DEFAULT_COOKIE_PATH = paths.config_dir() / "cookies.json"
 
 
 def resolve_cookie_path(cookie_path: Path | str | None = None) -> Path:
-    """解析实际 cookie 文件路径。优先级：显式入参 > GOOFISH_COOKIES_PATH > 默认。
+    """Resolve the cookie file path: the argument, then `GOOFISH_COOKIES_PATH`, then the default.
 
-    `Session.load()` 和自动刷新写回逻辑必须走同一套解析，避免"读一个路径、写另一个"。
+    `Session.load()` and the auto-refresh write-back must share this resolution, so a read
+    and a write never target different files.
     """
     return Path(os.path.expanduser(
         cookie_path or os.environ.get("GOOFISH_COOKIES_PATH") or DEFAULT_COOKIE_PATH
@@ -47,12 +49,15 @@ USER_AGENT = (
 
 
 def _records_to_flat(records: list[CookieRecord]) -> dict[str, str]:
-    """提取 records 中 {name, value} 为 flat dict，供 requests jar 使用。"""
+    """Reduce records to a `{name: value}` dict for the requests cookie jar."""
     return {r["name"]: r["value"] for r in records if r.get("value")}
 
 
 def _coerce_records(cookies: dict[str, str] | list[CookieRecord]) -> list[CookieRecord]:
-    """dict | list → list[CookieRecord]。dict 时填充 domain='' path=''（legacy）。"""
+    """Normalize a dict or a list to `list[CookieRecord]`.
+
+    A flat dict gets an empty domain and path.
+    """
     if isinstance(cookies, list):
         return [
             {
@@ -84,7 +89,7 @@ class Session:
     def load(cls, cookie_path: Path | str | None = None) -> Session:
         path = resolve_cookie_path(cookie_path)
 
-        records, digest = _load_or_bootstrap_cookies_with_digest(path)  # now list[Record]
+        records, digest = _load_or_bootstrap_cookies_with_digest(path)
         flat = _records_to_flat(records)
 
         if "unb" not in flat or "_m_h5_tk" not in flat:
@@ -106,7 +111,8 @@ class Session:
     def apply_cookie_records(
         self, records: list[CookieRecord], *, digest: str | None = None
     ) -> None:
-        """原子更新内存中的 http.cookies 与 cookie_records，避免跨 domain 同名冲突。"""
+        """Update `http.cookies` and `cookie_records` in memory together, so a name that
+        exists on several domains does not collide."""
         flat = _records_to_flat(records)
         names_to_update = set(flat.keys())
         for cookie in list(self.http.cookies):
@@ -124,20 +130,21 @@ class Session:
 
 
 def _load_or_bootstrap_cookies(path: Path) -> list[CookieRecord]:
-    """先查本地 cookies.json；没有就从本机浏览器自动导入一次写盘。"""
+    """Read the local `cookies.json`, else import once from a local browser and write it."""
     records, _ = _load_or_bootstrap_cookies_with_digest(path)
     return records
 
 
 def _load_or_bootstrap_cookies_with_digest(path: Path) -> tuple[list[CookieRecord], str | None]:
-    """加载或自动导入 cookies，同时返回磁盘密文摘要用于 CAS 写回保护。"""
+    """Load or bootstrap cookies, and also return the on-disk digest for compare-and-swap
+    writes."""
     if path.exists():
         cookies, digest = _load_cookies_with_digest(path)
-        # 明文旧文件 → 自动加密覆盖（仅当磁盘摘要未变时）
+        # Encrypt a plaintext file in place, but only while its digest is unchanged.
         digest = _maybe_migrate_to_encrypted(path, cookies, digest)
         return cookies, digest
 
-    # 本地不存在，走自动 bootstrap（除非用户显式关闭）
+    # No local file: bootstrap from the browser unless the user disabled it.
     if os.environ.get("GOOFISH_NO_CHROME_BOOTSTRAP") == "1":
         raise AuthRequiredError(
             f"cookie 文件不存在：{path}。\n"
@@ -147,7 +154,8 @@ def _load_or_bootstrap_cookies_with_digest(path: Path) -> tuple[list[CookieRecor
 
     try:
         browser, cookies = _bootstrap_from_browser()
-    except Exception as e:  # noqa: BLE001 — 浏览器抽取失败就走友好兜底
+    # A failed browser extraction falls back to a friendly error.
+    except Exception as e:  # noqa: BLE001
         logger.debug(f"浏览器自动导入失败：{e}")
         raise AuthRequiredError(
             f"cookie 文件不存在：{path}。\n"
@@ -156,11 +164,11 @@ def _load_or_bootstrap_cookies_with_digest(path: Path) -> tuple[list[CookieRecor
             f"或手动导出 JSON：`gf auth login <path>`。"
         ) from e
 
-    # coerce：browser_cookie.py 已改为返回 list[Record]，但保留对 flat dict 的兼容
+    # browser_cookie returns records, but a flat dict still has to work.
     records = _coerce_records(cookies)
 
-    # 写盘前最后一道校验：bootstrap 回来的 cookies 必须含 REQUIRED_KEYS，
-    # 否则坚决不落盘——避免半残 cookie 污染后续每次 Session.load。
+    # Validate before writing: cookies from the browser must contain REQUIRED_KEYS. A
+    # partial cookie file would break every later Session.load.
     flat = _records_to_flat(records)
     if "unb" not in flat or "_m_h5_tk" not in flat:
         raise AuthRequiredError(
@@ -168,35 +176,37 @@ def _load_or_bootstrap_cookies_with_digest(path: Path) -> tuple[list[CookieRecor
             f"未写入 {path}。请在 {browser} 里重新登录 https://www.goofish.com 后重试。"
         )
 
-    # 仅在文件仍不存在时落盘，避免覆盖并发完成的显式登录。
+    # Write only while the file still does not exist, so a concurrent explicit login is
+    # not overwritten.
     wrote = save_cookies_if_unchanged(path, records, "")
     if wrote:
         logger.info(f"已从 {browser} 自动导入登录态 → {path}")
         return records, _read_cookie_digest(path)
-    # 并发期间另一进程已写入 cookies.json：优先采用磁盘最新快照。
+    # Another process wrote cookies.json meanwhile; prefer the latest on-disk snapshot.
     winner_records, winner_digest = _load_cookies_with_digest(path)
     logger.info(f"检测到并发写入的新登录态，改用磁盘最新快照：{path}")
     return winner_records, winner_digest
 
 
 def _bootstrap_from_browser() -> tuple[str, list[CookieRecord]]:
-    """单独封装一层，方便测试时 monkeypatch。"""
+    """Isolated so tests can patch it."""
     from gf.core.browser_cookie import extract_goofish_cookies
     return extract_goofish_cookies(browser="auto")
 
 
 def write_cookies_json(path: Path, cookies) -> None:
-    """cookies 可为 {name: value} dict 或 list[Record]。"""
+    """`cookies` accepts a `{name: value}` dict or a record list."""
     _replace_cookies(path, cookies)
 
 
 def save_cookies_if_unchanged(path: Path, cookies, expected_digest: str) -> bool:
-    """浏览器回写时拒绝覆盖期间被另一次登录替换的快照。"""
+    """Write back from the browser only if another login did not replace the snapshot."""
     return _replace_cookies(path, cookies, expected_digest)
 
 
 def read_cookie_snapshot(path: Path) -> tuple[list[CookieRecord], str]:
-    """记录和摘要来自同一份内容；解码期间的新登录由回写 CAS 保留。"""
+    """Read the records and the digest from one read, so a login that lands during decoding
+    survives the compare-and-swap write-back."""
     path = path.resolve()
     try:
         with FileLock(str(path) + ".lock", timeout=5, mode=0o600):
@@ -221,7 +231,7 @@ def _replace_cookies(path: Path, cookies, expected_digest: str | None = None) ->
     try:
         with FileLock(str(path) + ".lock", timeout=5, mode=0o600):
             if expected_digest == "":
-                # 空摘要表示要求目标尚不存在，防止覆盖并发首次登录。
+                # An empty digest requires the target to be absent, protecting first logins.
                 if path.exists():
                     return False
             elif expected_digest is not None and (
@@ -255,11 +265,12 @@ def _load_cookies_with_digest(path: Path) -> tuple[list[CookieRecord], str]:
 
 
 def _load_or_mint_device_id(unb: str) -> str:
-    """device_id 必须在 unb 维度稳定，并在多进程并发冷启动时通过文件锁协调。
+    """Keep device_id stable per `unb`, coordinated by a file lock across cold starts.
 
-    IM WebSocket 的 accessToken 会绑定 (appKey, deviceId)。若每次 Session.load 调用
-    JS 重新随机生成 device_id，token 签发时用 A，/reg 时用 B，会返回 401
-    "device id or appkey is not equal"。
+    The IM WebSocket accessToken binds to (appKey, deviceId). If every `Session.load` call
+    ran the JS and minted a new random device_id, the token would be issued for one id and
+    `/reg` would use another, and the server would answer 401
+    "device id or appkey is not equal".
     """
     from .local_state import atomic_write
 
@@ -294,7 +305,7 @@ def _load_cookies(path: Path) -> list[CookieRecord]:
 
 
 def _decode_cookie_records(raw_bytes: bytes, path: Path) -> list[CookieRecord]:
-    # 优先尝试解密（加密格式或明文 JSON）
+    # Try decryption first; it accepts both the encrypted format and plaintext JSON.
     data: dict | list | None = None
     with contextlib.suppress(Exception):
         data = decrypt_cookies(raw_bytes)
@@ -309,12 +320,12 @@ def _decode_cookie_records(raw_bytes: bytes, path: Path) -> list[CookieRecord]:
 def _maybe_migrate_to_encrypted(
     path: Path, cookies: list[CookieRecord], expected_digest: str | None = None
 ) -> str | None:
-    """如果文件是明文 JSON，自动加密覆盖。"""
+    """Encrypt the file in place when it holds plaintext JSON."""
     try:
         raw = path.read_bytes()
-        json.loads(raw)  # 能 parse 说明是明文
+        json.loads(raw)  # parses, so the file is plaintext
     except (json.JSONDecodeError, UnicodeDecodeError):
-        return expected_digest  # 已经是加密格式，无需迁移
+        return expected_digest  # already encrypted, nothing to migrate
     try:
         if expected_digest is not None:
             wrote = save_cookies_if_unchanged(path, cookies, expected_digest)

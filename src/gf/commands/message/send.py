@@ -1,12 +1,14 @@
-"""message send — 向指定会话发送一条消息（文本/图片）。
+"""Send one message to a conversation (text or image).
 
-写操作，走限流 + 熔断。未知 cid 时可传 --item-id 自动创建单聊。
+This is a write operation guarded by rate limit and circuit breaker. Pass --item-id
+to create a one-to-one chat when the cid is unknown.
 
-发送前必须等 `/s/vulcan`（见 `wait_ready`），并校验握手与发送回包。
+Before sending, wait for `/s/vulcan` (see `wait_ready`) and validate the handshake
+and send acknowledgement.
 
-`ok` 的含义被严格限定为「服务端已接受该发送请求」（发送 ack `code=200`），
-**不等同于**消息最终落库或对方已收到；后两者只能由 `message history`
-回读或对端确认。拿不到 200 一律报错，不返回假成功。
+`ok` means the server accepted the send request (send ack `code=200`). It does not
+mean the message is stored or delivered to the peer; only `message history` or the
+peer can confirm that. Any non-200 ack is an error, never a false success.
 """
 
 import asyncio
@@ -80,8 +82,9 @@ async def _send(
         handshake_mids = await register(ws, session, token)
         hb = asyncio.create_task(heartbeat_loop(ws))
         try:
-            # `/r/` 请求必须等 `/s/vulcan` 之后才发，否则服务端回 code 400。
-            # 顺带校验握手回包：/reg 非 200 抛错，ackDiff 非 200 只记警告。
+
+            # `/r/` requests must wait for `/s/vulcan`; otherwise the server returns
+            # code 400. wait_ready also checks the handshake reply.
             if not await wait_ready(ws, mids=handshake_mids):
                 raise GoofishError("IM 连接未就绪（等待 /s/vulcan 超时），未发送")
 

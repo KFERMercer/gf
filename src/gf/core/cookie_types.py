@@ -1,9 +1,11 @@
-"""跨模块 cookie 记录契约。TypedDict 作为跨模块类型锚点，避免循环 import。"""
+"""Cookie record contract shared across modules. The TypedDict anchors the type without a
+circular import."""
 from typing import TypedDict
 
 
 class CookieRecord(TypedDict):
-    """Cookie 记录的标准形态。domain/path 缺失时为空串（legacy 标记）。"""
+    """Canonical cookie record. A missing domain or path is an empty string, which marks a
+    legacy record."""
     name: str
     value: str
     domain: str

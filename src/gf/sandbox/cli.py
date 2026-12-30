@@ -1,4 +1,4 @@
-"""在独立 Docker 桌面内启动、登录和执行 CLI。"""
+"""Start, log in, and run the CLI inside an isolated Docker desktop."""
 
 from __future__ import annotations
 
@@ -117,7 +117,7 @@ def _build_context(destination: Path) -> str:
 
 
 def _ready(info, timeout: float = 30) -> None:
-    # localhost 观察链路不经过用户的代理配置。
+    # The viewer link is local, so it must not follow the user proxy settings.
     opener = build_opener(ProxyHandler({}))
     url = _viewer(info)
     deadline = time.monotonic() + timeout
@@ -137,7 +137,10 @@ def start(
     port: Annotated[int, typer.Option(min=1024, max=65535, help="本机 noVNC 端口")] = 16080,
     rebuild: Annotated[bool, typer.Option(help="重建镜像和已停止容器，保留登录态卷")] = False,
 ):
-    """启动虚拟桌面；首次构建镜像。只打印观察链接，不自动打开浏览器。"""
+    """Start the virtual desktop, building the image on first use.
+
+    Print the viewer link only. The command never opens a browser.
+    """
     _host_only()
     info = _container()
     if info:
@@ -159,7 +162,7 @@ def start(
             context = Path(directory)
             image = _build_context(context)
             if rebuild or not _inspect("image", image):
-                # 构建日志属于 stderr，不污染命令的结构化输出。
+                # Build logs go to stderr so they do not pollute structured output.
                 result = subprocess.run(
                     ["docker", "build", "--label", f"{OWNER}=true", "-t", image, str(context)],
                     stdout=subprocess.DEVNULL,
@@ -201,7 +204,7 @@ def start(
 
 @app.command()
 def status():
-    """显示沙箱状态，不读取或输出账号凭证。"""
+    """Print sandbox status. Never read or print account credentials."""
     _host_only()
     info = _container()
     typer.echo(
@@ -218,7 +221,7 @@ def status():
 
 @app.command()
 def stop():
-    """停止虚拟桌面和其中的浏览器，保留登录态。"""
+    """Stop the virtual desktop and its browser, keeping the login state."""
     _host_only()
     info = _container()
     if info and info["State"]["Running"]:
@@ -228,7 +231,11 @@ def stop():
 
 @app.command()
 def login(timeout: Annotated[int, typer.Option(min=30, max=3600)] = 600):
-    """在沙箱内扫码登录；用户通过观察链接操作，登录态不导回宿主机。"""
+    """Log in with a QR code inside the sandbox.
+
+    The user drives through the viewer link. The login state stays in the
+    container volume and never moves back to the host.
+    """
     _host_only()
     info = _require_running()
     _ready(info)
@@ -278,7 +285,7 @@ def login(timeout: Annotated[int, typer.Option(min=30, max=3600)] = 600):
     }
 )
 def run(ctx: typer.Context):
-    """执行普通 gf 命令，例如 sandbox run search items 机械键盘 --limit 3。"""
+    """Run a normal gf command, for example sandbox run search items <keyword> --limit 3."""
     _host_only()
     _require_running()
     if not ctx.args or ctx.args[0] == "sandbox":
@@ -292,7 +299,7 @@ def browse(
     item_id: Annotated[str, typer.Option(help="需要人工验证的商品 ID")],
     timeout: Annotated[int, typer.Option(min=30, max=3600)] = 900,
 ):
-    """保留当前详情页，由用户在虚拟桌面完成平台验证。"""
+    """Keep the current detail page open so the user can finish verification in the desktop."""
     _host_only()
     if not item_id.isdigit():
         _fail("商品 ID 必须为数字。", 2)

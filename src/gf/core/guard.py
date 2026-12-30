@@ -1,4 +1,7 @@
-"""账号熔断状态原子持久化；旧共享熔断自然过期，手动重置只改变本机状态。"""
+"""Atomically persist per-account circuit break state.
+
+Legacy shared break state expires on its own. A manual reset changes only local state.
+"""
 from __future__ import annotations
 
 import hashlib

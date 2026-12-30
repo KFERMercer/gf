@@ -1,6 +1,6 @@
-"""category recommend — AI 识别商品类目（发布前置）。
+"""Recommend an item category from the title and images before publishing.
 
-接口：mtop.taobao.idle.kgraph.property.recommend v2.0
+Calls mtop.taobao.idle.kgraph.property.recommend v2.0.
 """
 
 import json
@@ -22,10 +22,11 @@ def _finite(value: Any) -> float | None:
 
 
 def _clicked_candidate(data: dict) -> dict:
-    """分类卡片（propertyId -10000）里被选中的候选。
+    """Return the clicked candidate from the classification card (propertyId -10000).
 
-    网页发布页以它为准，categoryPredictResult 只作兜底；虚拟类目（如「电子资料」）
-    的 categoryPredictResult 不带类目字段，选中身份只在候选里。
+    The web publish page treats it as authoritative; categoryPredictResult is only
+    a fallback. Virtual categories such as digital goods have no category fields in
+    categoryPredictResult, so the selected identity exists only in the candidate.
     """
     for card in data.get("cardList") or []:
         body = card.get("cardData") or {}
@@ -46,7 +47,7 @@ def recommend(
     title: str,
     images_json: str = "[]",
 ) -> dict[str, Any]:
-    """images_json 是 JSON 字符串：[{"url":"...","width":1024,"height":1024}, ...]"""
+    """images_json is a JSON string: [{"url":"...","width":1024,"height":1024}, ...]"""
     if not title.strip():
         raise GoofishError("类目推荐标题不能为空")
     try:
@@ -94,7 +95,9 @@ def recommend(
         key: clicked.get(key) or predict.get(key)
         for key in ("catId", "catName", "channelCatId", "tbCatId")
     }
-    # tbCatId 可以为空：虚拟/服务类目没有淘宝类目映射，网页端照常以空值发布。
+
+    # tbCatId may be empty: virtual and service categories have no Taobao category
+    # mapping.
     if not selected["catId"] or not selected["catName"] or not selected["channelCatId"]:
         raise GoofishError("类目推荐响应缺少选中分类身份，不能继续自动发布", raw=raw)
     explicit = _finite(predict.get("confidence"))

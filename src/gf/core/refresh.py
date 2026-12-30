@@ -1,24 +1,28 @@
-"""遇 token/session 层失效时用 Playwright 自动刷新 cookie。
+"""Refresh Goofish cookies with Playwright when the token or session layer expires.
 
-`_m_h5_tk` 只有 10 分钟有效期，服务端在浏览器**活跃访问**闲鱼页面时通过
-`Set-Cookie` 续期；浏览器静默几分钟就会过期。cli 用 `browser_cookie3`
-从磁盘抓快照，命中"抓的时候还没过期、用的时候已过"的窗口很常见。
+`_m_h5_tk` is valid for 10 minutes. The server renews it through `Set-Cookie`
+while a browser actively visits Goofish pages, and a browser idle for a few
+minutes loses it. The CLI reads its cookie snapshot from disk with
+`browser_cookie3`, so the snapshot is often stale by the time it is used.
 
-进一步：系统 Chrome 里被 `browser_cookie3` 抓走的 cookie 注入到 Playwright
-tmp profile 后，服务端因为指纹不对会把这份 cookie 视为"半失效 session"，
-首页访问会弹 passport 登录框 —— 弹窗里有 `快速进入`（免密记忆登录）按钮，
-我们自动点一下就能让服务端重新下发完整 session cookie，整个过程用户无感。
+Cookies that `browser_cookie3` copied from the system Chrome also look like a
+half-dead session once injected into a Playwright tmp profile, because the
+fingerprint differs. The home page then shows the passport login box. Its
+`快速进入` button performs password-free remembered login, and clicking it makes
+the server issue a complete session cookie again, with no user interaction.
 
-流程（v0.2.3）：
-1. goto 首页 → 可能弹 `#alibaba-login-box` 登录 iframe
-2. iframe 里定位 `快速进入` 按钮并点击（免密记忆登录）
-3. 等 modal 消失 → goto `/bought` 触发强鉴权页下发完整 session
-4. 抓 Playwright context.cookies() 作为新快照
+Flow:
+1. Open the home page. It may show the `#alibaba-login-box` login iframe.
+2. Find and click the `快速进入` button inside the iframe.
+3. Wait for the modal to disappear, then open `/bought` to trigger a
+   strong-auth page that issues the full session.
+4. Read Playwright context.cookies() as the new snapshot.
 
-开关：`GOOFISH_AUTO_REFRESH_TOKEN=0` 可关闭（CI 或想自定义刷新策略时）。
+`GOOFISH_AUTO_REFRESH_TOKEN=0` disables this, for CI or for a custom refresh
+strategy.
 
-注意：闲鱼后端返回的错误码是 `FAIL_SYS_TOKEN_EXOIRED`（是 EXOIRED 不是 EXPIRED，
-拼写没写错），和 `_AUTH_KEYWORDS` / `_is_recoverable_auth_error` 匹配一致。
+The backend error code is `FAIL_SYS_TOKEN_EXOIRED`. EXOIRED is not a typo for
+EXPIRED, and it matches `_AUTH_KEYWORDS` and `_is_recoverable_auth_error`.
 """
 from __future__ import annotations
 
@@ -42,21 +46,25 @@ from gf.core.session import (
 )
 
 HOME_URL = "https://www.goofish.com"
-# 强鉴权页，goto 后服务端必须下发完整 session cookie（cookie2/sgcookie/_tb_token_）
+
+# Strong-auth page. Opening it forces the server to issue the full session
+# cookie (cookie2, sgcookie, _tb_token_).
 AUTH_PROBE_URL = "https://www.goofish.com/bought"
 
-# 刷新成功的必需字段：`_m_h5_tk`（h5 签名）和 `unb`（用户 id）是任何请求都要的；
-# `cookie2` 是真正的 session token —— 光有 _m_h5_tk/unb 没有 cookie2 仍会被
-# 服务端判定 SESSION_EXPIRED。所以"刷新成功"必须见到 cookie2 被下发。
+# A refresh counts as successful only when these fields arrive. `_m_h5_tk`
+# signs h5 requests and `unb` is the user id, so every request needs both.
+# `cookie2` is the real session token: without it the server still reports
+# SESSION_EXPIRED, so it must be issued.
 _REQUIRED_FRESH_COOKIES = ("_m_h5_tk", "unb", "cookie2")
 
 
 async def _try_quick_enter(page: Any) -> bool:
-    """闲鱼首页若弹 passport 登录框，点'快速进入'走免密记忆登录。
+    """Click the passport "快速进入" password-free login on the Goofish home page.
 
-    无弹窗 → 当作已登录返回 True。
-    有弹窗但按钮不存在或点击失败 → 返回 False（浏览器里可能连免密记忆都清空了，
-    这种情况需要扫码，不在本函数职责内，由调用方决定降级路径）。
+    Returns True when no login box appears, which means the session is logged
+    in. Returns False when the box appears but the button is missing or the
+    click fails, since the browser may have lost the remembered login too. That
+    case needs a QR scan, and the caller decides what to do.
     """
     iframe_el = await page.query_selector("#alibaba-login-box")
     if not iframe_el:
@@ -66,9 +74,10 @@ async def _try_quick_enter(page: Any) -> bool:
         logger.debug("[refresh] alibaba-login-box iframe content_frame 未就绪")
         return False
     try:
-        # 显式 timeout：Playwright 默认 30s 太长，会让整个 refresh 流程卡住
+        # Set a short timeout. The Playwright default of 30s would stall the refresh.
         await frame.wait_for_load_state("domcontentloaded", timeout=5000)
-        # 给 iframe 里的 Vue/React 组件一点时间 mount
+
+        # Give the Vue or React components inside the iframe time to mount.
         await page.wait_for_timeout(800)
         await frame.get_by_text("快速进入", exact=True).first.click(timeout=5000)
         logger.info("[refresh] 点击 passport '快速进入' 免密登录")
@@ -80,31 +89,34 @@ async def _try_quick_enter(page: Any) -> bool:
 
 
 async def _refresh_async(inject: list[dict[str, str]]) -> list[dict[str, str]]:
-    # 延迟 import：测试环境没装 playwright 也能 import refresh 模块
+    # Import lazily, so this module loads without Playwright installed.
     from gf.core.browser import goofish_page
 
-    # 显式传 cookies——让 Playwright context 注入**调用方当前 session** 的登录态，
-    # 而不是让 goofish_page 再走一次 Session.load() 从磁盘拉（内存里可能已被改）。
+    # Pass cookies explicitly so the Playwright context injects the caller's
+    # current session state, not what Session.load() would read from disk,
+    # which may differ from memory.
     async with goofish_page(cookies=inject, persist_session=False) as page:
         await page.goto(HOME_URL, wait_until="domcontentloaded")
-        # 给弹窗 + mtop h5 sign 一些时间渲染
+
+        # Give the login box and the mtop h5 sign time to render.
         await page.wait_for_timeout(1500)
 
-        # 有弹窗但"快速进入"不可用 → 浏览器免密记忆彻底失效，后续 goto /bought
-        # 也只会被跳登录页。直接返回空列表让上层报原始 AuthRequiredError，
-        # 避免返回"只更新了 _m_h5_tk 但 session 仍失效"的假成功 cookies。
+        # A login box without a working "快速进入" means the browser lost the
+        # remembered login, and opening /bought would only redirect to the login
+        # page. Return an empty list so the caller reports the original
+        # AuthRequiredError instead of a false success with only _m_h5_tk.
         if not await _try_quick_enter(page):
             return []
 
-        # 访问强鉴权页，触发服务端下发完整 session cookies（cookie2 / sgcookie /
-        # _tb_token_ 会被 Set-Cookie 刷新）。
+        # Open the strong-auth page so the server issues the full session
+        # cookies. cookie2, sgcookie, and _tb_token_ arrive through Set-Cookie.
         try:
             await page.goto(AUTH_PROBE_URL, wait_until="domcontentloaded", timeout=15000)
             await page.wait_for_timeout(1500)
         except Exception as e:  # noqa: BLE001
             logger.debug(f"[refresh] goto {AUTH_PROBE_URL} 异常（忽略）：{e}")
 
-        # Playwright 原生格式即 records（带 domain），直接透传给上层
+        # Playwright returns records with domains, which the caller consumes as is.
         return [c for c in await page.context.cookies() if c.get("name") and c.get("value")]
 
 
@@ -113,7 +125,11 @@ def is_enabled() -> bool:
 
 
 def _run_refresh_async(inject: list[dict[str, str]]) -> list[dict[str, str]]:
-    """在无事件循环线程直接 asyncio.run；若已在运行中事件循环内，切工作线程避免嵌套报错。"""
+    """Run the refresh with asyncio.run.
+
+    When an event loop already runs on this thread, use a worker thread to
+    avoid the nested-loop error.
+    """
     try:
         running = asyncio.get_running_loop()
     except RuntimeError:
@@ -125,20 +141,21 @@ def _run_refresh_async(inject: list[dict[str, str]]) -> list[dict[str, str]]:
 
 
 def refresh_cookies_via_browser(session: Session, *, persist: bool = True) -> bool:
-    """用 Playwright 刷一次闲鱼 cookie 合并回 session。
+    """Refresh the Goofish cookies with Playwright once and merge them into the session.
 
-    流程见模块 docstring。成功返回 True，否则 False（调用方按 False 走原始
-    AuthRequiredError 让上层报给用户）。
+    See the module docstring for the flow. Returns True on success and False on
+    failure, in which case the caller reports the original AuthRequiredError.
     """
     from .session import _records_to_flat
 
     path = resolve_cookie_path() if persist else None
     expected_digest = session.cookie_digest
     if persist and path is not None and expected_digest is None:
-        # 手工构造的 Session 在刷新前先取一次磁盘摘要（不存在则用 "" 表示首次写入 CAS）。
+        # A hand-built Session reads the disk digest before refreshing. An empty
+        # string stands for the first write in the compare-and-swap.
         expected_digest = _read_cookie_digest(path) or ""
 
-    # 注入：优先 session.cookie_records（带 domain），无则 fallback 展平 jar
+    # Prefer session.cookie_records, which carry domains, then fall back to the flat jar.
     inject = session.cookie_records or [
         {"name": name, "value": value, "domain": ""}
         for name, value in session.http.cookies.items()
@@ -148,9 +165,10 @@ def refresh_cookies_via_browser(session: Session, *, persist: bool = True) -> bo
     try:
         fresh_records = _run_refresh_async(inject)
     except (BrowserDisplayError, BrowserNotFoundError) as e:
-        # 保持“登录态失效”的退出码 77，同时带上安装 Xvfb / 配置浏览器的可操作提示。
+        # Keep exit code 77 for an invalid login state, and add an actionable
+        # hint about installing Xvfb or configuring a browser.
         raise AuthRequiredError(f"登录态失效，且无法自动刷新：{e}") from e
-    except Exception as e:  # noqa: BLE001 — Playwright 起不来、Chrome 未装、超时等都走这里
+    except Exception as e:  # noqa: BLE001, launch failure, missing Chrome, or timeout
         logger.warning(f"用 Playwright 刷 cookie 失败：{e}")
         return False
 
@@ -163,10 +181,10 @@ def refresh_cookies_via_browser(session: Session, *, persist: bool = True) -> bo
         )
         return False
 
-    # records 合并：fresh 覆盖 old 中 (name, domain, path) 相同的，old 其余保留
-    # 合并 key = (name, domain, path)，与 browser_cookie.py 的去重 key 一致。
-    # **必须在 persist 分支外构造**：persist=False 成功路径也要把 merged 写回内存，
-    # 否则 UnboundLocalError（review-3 P1-A）。
+    # Merge records: a fresh record replaces an old one with the same (name,
+    # domain, path), and other old records stay. The key matches the dedup key
+    # in browser_cookie.py. Build merged outside the persist branch, because the
+    # persist=False success path writes it back to memory too.
     fresh_keys = {(r["name"], r["domain"], r.get("path", "/")) for r in fresh_records}
     merged: list[CookieRecord] = [
         r
@@ -183,7 +201,8 @@ def refresh_cookies_via_browser(session: Session, *, persist: bool = True) -> bo
                 session.cookie_digest = _read_cookie_digest(path)
                 logger.info(f"cookie 已刷新并写回 {path}")
             else:
-                # 刷新期间另一进程已写入更新的登录态，禁止用旧快照覆盖；改加载胜出快照。
+                # Another process wrote a newer login state during the refresh.
+                # Do not overwrite it with the old snapshot; load the winner.
                 logger.info(f"检测到 {path} 在刷新期间已被更新，保留磁盘新快照")
                 with contextlib.suppress(Exception):
                     winner_records, winner_digest = _load_cookies_with_digest(path)
