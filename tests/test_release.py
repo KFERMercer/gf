@@ -27,11 +27,11 @@ def test_unexpected_release_titles_are_rejected(title):
 @pytest.mark.parametrize("text", [
     f'"unb": "{ACCOUNT}"', f"'cid':\n  '{ACCOUNT}'", f"senderUserId = {ACCOUNT}", f"Cookie: unb={ACCOUNT}", TRACKNICK,
     f'cookie("unb", "{ACCOUNT}")', f'generate_device_id("{ACCOUNT}")', f"{ACCOUNT}.PNM", f"{ACCOUNT}@goofish",
-    f"goofish message send {ACCOUNT} {ACCOUNT} --text hi",
+    f"gf message send {ACCOUNT} {ACCOUNT} --text hi",
 ])
 def test_real_account_identifiers_cannot_be_committed(text):
     assert scan_text("第一行\n" + text)[0][0] == 2
 
 
 def test_placeholders_and_public_item_ids_are_allowed():
-    assert scan_text('{"unb":"<masked-unb>","cid":"test-cid"}\ngoofish item get 1045171414271') == []
+    assert scan_text('{"unb":"<masked-unb>","cid":"test-cid"}\ngf item get 1045171414271') == []

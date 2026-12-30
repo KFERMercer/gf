@@ -290,7 +290,7 @@ wheels = [
 ]
 
 [[package]]
-name = "goofish-cli"
+name = "gf-cli"
 version = "0.12.10"
 source = { editable = "." }
 dependencies = [

@@ -16,21 +16,21 @@ import pytest
 from playwright.async_api import Error as PlaywrightError
 from typer.testing import CliRunner
 
-from goofish_cli.cli import app
-from goofish_cli.commands.item import view as view_command
-from goofish_cli.commands.item.get import get
-from goofish_cli.commands.search import search as search_command
-from goofish_cli.core import browser, browser_cookie
-from goofish_cli.core.browser import goofish_page
-from goofish_cli.core.errors import (
+from gf.cli import app
+from gf.commands.item import view as view_command
+from gf.commands.item.get import get
+from gf.commands.search import search as search_command
+from gf.core import browser, browser_cookie
+from gf.core.browser import goofish_page
+from gf.core.errors import (
     AuthRequiredError,
     BrowserDisplayError,
     BrowserNotFoundError,
     GoofishError,
     RiskControlError,
 )
-from goofish_cli.core.item_page import ItemResponse, read_item_page
-from goofish_cli.core.session import Session, write_cookies_json
+from gf.core.item_page import ItemResponse, read_item_page
+from gf.core.session import Session, write_cookies_json
 
 from .conftest import Request, Response, Tab, showing
 

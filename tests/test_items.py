@@ -9,17 +9,17 @@ import requests
 from PIL import Image
 from typer.testing import CliRunner
 
-from goofish_cli.cli import app
-from goofish_cli.commands.auth.reset_guard import reset_guard
-from goofish_cli.commands.category.recommend import recommend
-from goofish_cli.commands.item.delete import delete
-from goofish_cli.commands.item.list import list_items
-from goofish_cli.commands.item.polish import polish
-from goofish_cli.commands.item.publish import publish
-from goofish_cli.commands.item.update import update
-from goofish_cli.commands.media.upload import upload
-from goofish_cli.core import session as session_mod
-from goofish_cli.core.errors import (
+from gf.cli import app
+from gf.commands.auth.reset_guard import reset_guard
+from gf.commands.category.recommend import recommend
+from gf.commands.item.delete import delete
+from gf.commands.item.list import list_items
+from gf.commands.item.polish import polish
+from gf.commands.item.publish import publish
+from gf.commands.item.update import update
+from gf.commands.media.upload import upload
+from gf.core import session as session_mod
+from gf.core.errors import (
     GoofishError,
     PartialResultError,
     RateLimitedError,

@@ -13,11 +13,11 @@ from pathlib import Path
 
 
 def verify_cli(version: str) -> None:
-    args = ["--refresh-package", "goofish-cli", "--default-index", "https://pypi.org/simple",
-            "--from", f"goofish-cli=={version}"]
-    result = subprocess.run(["uvx", *args, "goofish", "version"], check=True,
+    args = ["--refresh-package", "gf-cli", "--default-index", "https://pypi.org/simple",
+            "--from", f"gf-cli=={version}"]
+    result = subprocess.run(["uvx", *args, "gf", "version"], check=True,
                             capture_output=True, text=True, timeout=180)
-    if result.stdout.strip() != f"goofish-cli {version}":
+    if result.stdout.strip() != f"gf-cli {version}":
         raise ValueError("PyPI 安装后的 CLI 版本不一致")
 
 def main() -> None:
@@ -34,13 +34,13 @@ def main() -> None:
     for attempt in range(1, 11):
         try:
             request = urllib.request.Request(
-                "https://pypi.org/simple/goofish-cli/",
+                "https://pypi.org/simple/gf-cli/",
                 headers={"Accept": "application/vnd.pypi.simple.v1+json", "Cache-Control": "no-cache"},
             )
             with urllib.request.urlopen(request, timeout=20) as response:
                 data = json.load(response)
-            wheel_prefix = "goofish_cli-" + args.version + "-"
-            sdists = {"goofish_cli-" + args.version + ".tar.gz", "goofish-cli-" + args.version + ".tar.gz"}
+            wheel_prefix = "gf_cli-" + args.version + "-"
+            sdists = {"gf_cli-" + args.version + ".tar.gz", "gf-cli-" + args.version + ".tar.gz"}
             files = {value["filename"]: value for value in data["files"]
                      if value["filename"].startswith(wheel_prefix) or value["filename"] in sdists}
             if args.existing_only and not files:

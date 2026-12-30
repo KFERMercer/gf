@@ -8,12 +8,12 @@ import stat
 import pytest
 from typer.testing import CliRunner
 
-from goofish_cli.cli import app
-from goofish_cli.commands.auth.status import status
-from goofish_cli.core import browser_cookie, local_state, qr_login, refresh, token
-from goofish_cli.core import session as session_mod
-from goofish_cli.core.crypto import decrypt_cookies
-from goofish_cli.core.errors import (
+from gf.cli import app
+from gf.commands.auth.status import status
+from gf.core import browser_cookie, local_state, qr_login, refresh, token
+from gf.core import session as session_mod
+from gf.core.crypto import decrypt_cookies
+from gf.core.errors import (
     AuthRequiredError,
     BrowserDisplayError,
     GoofishError,
@@ -21,8 +21,8 @@ from goofish_cli.core.errors import (
     RiskControlError,
     SignError,
 )
-from goofish_cli.core.mtop import call
-from goofish_cli.core.session import Session, save_cookies_if_unchanged, write_cookies_json
+from gf.core.mtop import call
+from gf.core.session import Session, save_cookies_if_unchanged, write_cookies_json
 
 LOGIN = [
     {"name": "unb", "value": "u1", "domain": ".goofish.com", "path": "/"},

@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "goofish-cli"
+name = "gf-cli"
 version = "0.12.10"
 description = "闲鱼 CLI — 为闲鱼自动化运营提供结构化命令。"
 readme = "README.md"
@@ -46,15 +46,15 @@ dev = [
 ]
 
 [project.scripts]
-goofish = "goofish_cli.cli:app"
+gf = "gf.cli:app"
 
 [project.urls]
-Homepage = "https://github.com/fancyboi999/goofish-cli"
-Repository = "https://github.com/fancyboi999/goofish-cli"
-Issues = "https://github.com/fancyboi999/goofish-cli/issues"
+Homepage = "https://github.com/KFERMercer/gf"
+Repository = "https://github.com/KFERMercer/gf"
+Issues = "https://github.com/KFERMercer/gf/issues"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/goofish_cli"]
+packages = ["src/gf"]
 
 [tool.hatch.build.targets.sdist]
 include = [

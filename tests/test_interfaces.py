@@ -5,8 +5,8 @@ import json
 
 import pytest
 
-from goofish_cli.core import output
-from goofish_cli.core.output import Format, render
+from gf.core import output
+from gf.core.output import Format, render
 
 
 @pytest.fixture

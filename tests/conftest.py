@@ -15,14 +15,14 @@ from contextlib import asynccontextmanager
 from urllib.parse import urlencode
 
 # 默认路径在导入时求值，必须先换掉家目录，测试才碰不到本机真实登录态。
-os.environ["HOME"] = tempfile.mkdtemp(prefix="goofish-test-")
+os.environ["HOME"] = tempfile.mkdtemp(prefix="gf-test-")
 
 import pytest
 import requests
 from websockets.sync.server import serve
 
-from goofish_cli.commands.auth import login as login_command
-from goofish_cli.core import guard, limiter, session, token, ws
+from gf.commands.auth import login as login_command
+from gf.core import guard, limiter, session, token, ws
 
 COOKIES = {"unb": "u1", "_m_h5_tk": "tk_1", "cookie2": "c2", "tracknick": "nick"}
 
@@ -35,7 +35,7 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("GOOFISH_NO_CHROME_BOOTSTRAP", "1")
     monkeypatch.setenv("GOOFISH_AUTO_REFRESH_TOKEN", "0")
-    state = tmp_path / ".goofish-cli"
+    state = tmp_path / ".gf"
     for module, name, file in (
         (session, "DEFAULT_COOKIE_PATH", "cookies.json"),
         (login_command, "DEFAULT_COOKIE_PATH", "cookies.json"),

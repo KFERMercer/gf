@@ -9,13 +9,13 @@ from types import SimpleNamespace
 import pytest
 from typer.testing import CliRunner
 
-from goofish_cli.cli import app
-from goofish_cli.commands.item.get import get
-from goofish_cli.core import browser, qr_login, sandbox_browser
-from goofish_cli.core.browser import goofish_page
-from goofish_cli.core.errors import AuthRequiredError, GoofishError
-from goofish_cli.core.session import Session, write_cookies_json
-from goofish_cli.sandbox import cli, interactive, runtime
+from gf.cli import app
+from gf.commands.item.get import get
+from gf.core import browser, qr_login, sandbox_browser
+from gf.core.browser import goofish_page
+from gf.core.errors import AuthRequiredError, GoofishError
+from gf.core.session import Session, write_cookies_json
+from gf.sandbox import cli, interactive, runtime
 
 from .conftest import Request, Response, Tab, showing
 
@@ -68,7 +68,7 @@ def test_commands_run_inside_with_arguments_and_exit_code_intact(docker):
     docker.replies = [(23, "")]
     query = "机械键盘; $(do-not-execute)"
     assert sandbox("run", "search", "items", query, "--help").exit_code == 23
-    assert docker.calls == [["exec", "-i", cli.CONTAINER, "goofish", "search", "items", query, "--help"]]
+    assert docker.calls == [["exec", "-i", cli.CONTAINER, "gf", "search", "items", query, "--help"]]
 
 
 def test_first_start_exposes_the_desktop_only_to_this_machine(docker):
@@ -82,7 +82,7 @@ def test_first_start_exposes_the_desktop_only_to_this_machine(docker):
 
 @pytest.mark.parametrize(("state", "command", "message"), [
     ({}, ["run", "auth", "status"], "沙箱未运行"),
-    ({"owned": False}, ["stop"], "不属于 goofish"),
+    ({"owned": False}, ["stop"], "不属于 gf"),
     ({"host": "0.0.0.0", "up": False}, ["start"], "127.0.0.1"),
 ])
 def test_unsafe_or_missing_containers_are_left_alone(docker, state, command, message):
@@ -95,7 +95,7 @@ def test_unsafe_or_missing_containers_are_left_alone(docker, state, command, mes
 def test_someone_elses_volume_is_never_reused(docker):
     docker.volume = {"Labels": {}}
     result = sandbox("start")
-    assert (result.exit_code, "不属于 goofish" in result.output, docker.calls) == (1, True, [])
+    assert (result.exit_code, "不属于 gf" in result.output, docker.calls) == (1, True, [])
 
 
 def test_missing_docker_is_reported_instead_of_falling_back(monkeypatch):
@@ -117,7 +117,7 @@ def test_login_is_confirmed_by_the_platform_and_never_printed(docker, valid, cod
 
 
 def test_restart_drops_old_tabs_but_keeps_the_login(monkeypatch):
-    default = Path.home() / ".goofish-cli" / "desktop-profile" / "Default"
+    default = Path.home() / ".gf" / "desktop-profile" / "Default"
     (default / "Sessions").mkdir(parents=True)
     (default / "Cookies").write_bytes(b"login")
     chromium = SimpleNamespace(executable_path="/chrome")

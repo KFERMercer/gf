@@ -17,15 +17,15 @@ Core 层   core/：签名、会话、mtop 调用、浏览器、WS、限流熔断
 ```
 
 `sandbox/` 不属于 registry：它把整个 CLI 放进 Docker 运行，见[沙箱指南](sandbox.md)。
-当前命令以 `goofish list-commands` 为准，各 core 模块的职责见文件头注释。
+当前命令以 `gf list-commands` 为准，各 core 模块的职责见文件头注释。
 
 ## 关键设计：`@command` 装饰器
 
 每个命令文件长这样：
 
 ```python
-from goofish_cli.core import Session, Strategy, command
-from goofish_cli.core.mtop import call
+from gf.core import Session, Strategy, command
+from gf.core.mtop import call
 
 @command(
     namespace="item",
@@ -41,7 +41,7 @@ def get(item_id: str) -> dict:
     ...
 ```
 
-- **namespace + name** → CLI 路径 `goofish item get`
+- **namespace + name** → CLI 路径 `gf item get`
 - **columns** → 输出契约（table/csv/md 场景的列顺序）
 - **strategy** → 认证要求（PUBLIC / COOKIE / WS）
 - **write=True** → 写操作元数据；实际写端点必须进入 `write_operation(session, bucket)`

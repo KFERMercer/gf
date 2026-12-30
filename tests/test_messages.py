@@ -10,14 +10,14 @@ import time
 import pytest
 from websockets.exceptions import ConnectionClosed
 
-from goofish_cli.commands.message import list_chats as list_chats_module
-from goofish_cli.commands.message.history import history
-from goofish_cli.commands.message.list_chats import list_chats
-from goofish_cli.commands.message.send import send
-from goofish_cli.commands.message.watch import watch
-from goofish_cli.core import message_history, ws
-from goofish_cli.core.errors import GoofishError
-from goofish_cli.core.sign import decode_push, generate_mid, generate_sign, generate_uuid
+from gf.commands.message import list_chats as list_chats_module
+from gf.commands.message.history import history
+from gf.commands.message.list_chats import list_chats
+from gf.commands.message.send import send
+from gf.commands.message.watch import watch
+from gf.core import message_history, ws
+from gf.core.errors import GoofishError
+from gf.core.sign import decode_push, generate_mid, generate_sign, generate_uuid
 
 from .conftest import ok
 
