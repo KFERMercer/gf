@@ -85,7 +85,7 @@ async def _wait_for_qr(page: Any, timeout_ms: int = 15000) -> bool:
     try:
         await frame.wait_for_selector(".qrcode-login", timeout=timeout_ms)
         return True
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         logger.warning(f"[qr] QR 扫码区未渲染：{e}")
         return False
 
@@ -202,7 +202,7 @@ def login_via_qr(*, timeout: int | None = None, persist: bool = True) -> list[Co
     except (BrowserDisplayError, BrowserNotFoundError):
         raise
     # A browser that fails to start and similar failures all land here.
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         logger.warning(f"QR 扫码登录失败：{e}")
         return []
 

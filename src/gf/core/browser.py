@@ -337,7 +337,7 @@ async def local_context(
                 try:
                     try:
                         await context.add_cookies(pw_cookies)
-                    except Exception as e:  # noqa: BLE001
+                    except Exception as e:
                         logger.warning(f"注入 cookie 失败：{e}")
                     # Hide the webdriver flag; a CDP probe checks it beyond cookies.
                     await context.add_init_script(

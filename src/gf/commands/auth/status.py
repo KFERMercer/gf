@@ -33,7 +33,7 @@ def status() -> dict[str, Any]:
             "nick": user.get("nick", ""),
             "valid": True,
         }
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         return {
             "unb": session.unb,
             "tracknick": session.tracknick,

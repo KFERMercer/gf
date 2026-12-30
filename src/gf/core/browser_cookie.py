@@ -109,7 +109,7 @@ def _extract_in_process(browser: str) -> list[dict[str, str]] | None:
     try:
         jars = [loader(domain_name=domain) for domain in GOOFISH_DOMAINS]
     # A missing browser, a locked cookie database, and a failed decryption land here.
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         logger.trace(f"{browser} in-process 抽取失败：{e}")
         return None
 

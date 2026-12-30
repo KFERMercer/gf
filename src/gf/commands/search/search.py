@@ -385,7 +385,7 @@ async def _walk_pages(
     while fetched_pages < pages and len(items) < limit:
         try:
             pag = await page.evaluate(_PAGINATION_JS)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             failure("browser_error", "pagination", type(exc).__name__)
             return fetched_pages, total_pages, "error"
 
@@ -411,7 +411,7 @@ async def _walk_pages(
             changed = await page.evaluate(_WAIT_PAGE_CHANGE_JS, anchor_id)
             await page.wait_for_timeout(PAGE_STABLE_MS)
             nxt = await _extract_page(page)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             failure("browser_error", "page_transition", type(exc).__name__)
             return fetched_pages, total_pages, "error"
         if not isinstance(nxt, dict):
@@ -531,7 +531,7 @@ async def _run(query: str, limit: int, pages: int) -> dict[str, Any]:
             try:
                 pag = await page.evaluate(_PAGINATION_JS)
                 total_pages = pag.get("totalPages")
-            except Exception:  # noqa: BLE001
+            except Exception:
                 # A final read failure does not affect partial results.
                 total_pages = None
 

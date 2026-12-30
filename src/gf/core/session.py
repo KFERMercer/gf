@@ -156,7 +156,7 @@ def _load_or_bootstrap_cookies_with_digest(path: Path) -> tuple[list[CookieRecor
     try:
         browser, cookies = _bootstrap_from_browser()
     # A failed browser extraction falls back to a friendly error.
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         logger.debug(f"浏览器自动导入失败：{e}")
         raise AuthRequiredError(
             f"cookie 文件不存在：{path}。\n"

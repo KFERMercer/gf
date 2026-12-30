@@ -71,7 +71,7 @@ def iter_commands() -> Iterator[Command]:
 
 def discover() -> None:
     """Import every module under gf.commands to trigger decorator registration."""
-    from gf import commands  # noqa: WPS433
+    from gf import commands
 
     def _walk(pkg: Any) -> None:
         for info in pkgutil.iter_modules(pkg.__path__, pkg.__name__ + "."):
