@@ -1,0 +1,106 @@
+# CLI 命令速查
+
+命令清单来自 `gf list-commands`，共 18 条。每条命令都支持
+`--format json|yaml|table|md|csv`。非 TTY 下默认降级成 JSON。
+
+## 账号与环境
+
+| 命令 | 用途 | 副作用 |
+|---|---|---|
+| `gf auth status` | 查登录态，返回 `{unb, tracknick, nick, valid}` | 无 |
+| `gf auth login [source]` | 导入登录态。`--browser auto` 自动探测本机浏览器，`--qr` 扫码，`source` 传 cookie JSON 路径 | 覆盖系统配置目录下的 `cookies.json` |
+| `gf auth reset-guard` | 解除本地熔断 | 清本地 guard 状态，不解服务端风控 |
+
+`auth login` 只建议用户手动执行，Agent 不要代跑。
+
+## 商品
+
+| 命令 | 用途 | 关键参数 | 风险 |
+|---|---|---|---|
+| `gf item list` | 当前账号的在售商品 | `--limit`，默认 50 | 无 |
+| `gf item get <item_id>` | 商品详情，HTTP 视角 | 无 | 无。走浏览器 |
+| `gf item view <item_id>` | 商品详情，页面响应视角，字段更全 | 无 | 无。走浏览器 |
+| `gf item publish <title> <desc> [images...] <price>` | 发布商品，自动识别类目并取默认地址 | `--images-json`、`--category-json`、`--location-json`、`--attr`、`--delivery`、`--original-price`、`--post-price`、`--can-self-pickup`、`--dry-run` | 写。`item.write` 默认 1 次/分钟 |
+| `gf item update <item_id>` | 改价格、标题、描述、图片、属性 | `--price`、`--title`、`--desc`、`--desc-file`、`--images`、`--attr`、`--clear-attrs`、`--attributes-json`、`--dry-run` | 写。先 `--dry-run` 看差异 |
+| `gf item polish <item_id>` | 擦亮商品，消耗当日额度 | `--dry-run` | 写 |
+| `gf item delete <item_id>` | 下架或删除商品 | 无 | 写，带风控护栏 |
+
+`item publish` 的图片位置参数写在价格前面，例如
+`gf item publish 标题 描述 a.png b.png 300`。发布必须带 1 到 9 张图，
+可以用本地文件，也可以用 `media upload` 返回的收据。
+
+发布前有三件强依赖：`category recommend` 拿 catId，`media upload` 拿图片收据，
+`location default` 兜底地址。
+
+## 内容与搜索
+
+| 命令 | 用途 | 备注 |
+|---|---|---|
+| `gf category recommend <title>` | AI 识别类目，返回 catId 和 catName | 发布前必跑。类目错放会降权 |
+| `gf media upload <path>` | 上传图片到闲鱼 CDN，返回 `{url, width, height}` | `media.write` 默认 9 次/分钟。收据可复用 |
+| `gf location default` | 账号默认发布地址 | `--longitude`、`--latitude` 可覆盖 |
+| `gf search items <query>` | 搜闲鱼商品，买家视角 | `--limit` 默认 20，`--pages` 跨页。走浏览器，抗风控 |
+
+诊断限流时，用自家核心词搜一遍，对比卖家视角和买家视角的结果。
+
+## 消息
+
+| 命令 | 用途 | 关键参数 | 备注 |
+|---|---|---|---|
+| `gf message list-chats` | 会话列表，按最近活动倒序 | `--fetch-num` 默认 50、`--watch-secs`、`--timeout`、`--fast`、`--exclude-system` | HTTP 加短时 WS 发现。看 `metadata_status`，不要把 `has_more` 当成会话完整性 |
+| `gf message history <cid>` | 某会话的历史消息 | `--limit-per-page` 默认 20，`--limit` 默认 0，表示翻页到底 | 正数只读最近 N 条，保留 `message_id` 和 `created_at` |
+| `gf message send <cid> <toid>` | 发消息 | `--text`、`--kind`、`--image-url`、`--image-width`、`--image-height`、`--item-id` | 写。`message.write` 默认 1 次/分钟，外联词会被拦 |
+| `gf message watch` | 常驻 IM 长连接，事件按 JSONL 输出到 stdout | 无 | Ctrl-C 退出 |
+
+`message send` 发文本时必填 `--text`。发图片用 `--kind image`，
+同时给 `--image-url`、`--image-width`、`--image-height`。
+
+## 沙箱
+
+Docker 里的虚拟桌面。登录和浏览器都不占本机桌面，需要本机有可用的 Docker。
+
+| 命令 | 用途 |
+|---|---|
+| `gf sandbox start` | 启动虚拟桌面，首次会构建镜像。只打印观察链接 |
+| `gf sandbox login` | 在沙箱里扫码登录，登录态不回传宿主机 |
+| `gf sandbox run <命令>` | 在沙箱里执行普通命令，例如 `sandbox run search items 机械键盘 --limit 3` |
+| `gf sandbox browse` | 保留当前详情页，由用户在虚拟桌面完成平台验证 |
+| `gf sandbox status` | 查看沙箱状态 |
+| `gf sandbox stop` | 停止虚拟桌面和浏览器，保留登录态 |
+
+## 调用模式速记
+
+发布：
+```
+auth status → category recommend → media upload (×N) → location default → item publish
+```
+
+回消息：
+```
+auth status → message list-chats → message history → 意图分类并起草 → 用户确认 → message send
+```
+
+诊断：
+```
+auth status → search items (自家核心词) → item view → item get
+```
+
+## 写操作预算与错误恢复
+
+- 发布、修改、擦亮、下架共用 `item.write`。消息用 `message.write`。默认各 1 次/分钟。
+- 上传用独立的 `media.write`，默认 9 次/分钟。上传收据通过 `--images-json` 复用。
+- 命令进程之间共享同一份加锁状态，文件损坏时拒绝写入。
+- 本机预算不等于平台额度。平台风控会触发账号熔断，`auth reset-guard` 只改本机状态。
+- 发布失败会保留图片、类目、地址和提交状态。遇到 `submission_unknown` 先回读，不要自动重发。
+- 搜索返回 `complete=false` 表示没抓完，CLI 以非零码退出。
+- 搜索的品牌和成色未知时是 null。看 `labels` 里的原始标签，不要按顺序猜属性。
+
+## 错误类型映射
+
+| 错误 | 含义 | 处理 |
+|---|---|---|
+| `FAIL_SYS_TOKEN_EXOIRED` | `_m_h5_tk` 过期，TTL 10 分钟 | 自动刷 token，Agent 不用干预 |
+| `FAIL_SYS_SESSION_EXPIRED` | `cookie2` 失效 | 自动点 passport 的“快速进入”。失败则提示用户 `gf auth login --qr` |
+| `FAIL_SYS_ILLEGAL_ACCESS` | 风控拒绝 | 不要连续重试，会加深风控。按 `references/x5sec-recovery.md` 处理：让用户从浏览器重导 cookie，或停手 2 到 6 小时 |
+| `RATE_LIMITED` | 本机写预算用尽 | 等下一分钟 |
+| `GUARD_TRIPPED` | 本地熔断，连续触发风控 | `gf auth reset-guard`，再从浏览器重导 cookie |

@@ -1,0 +1,91 @@
+---
+description: |
+    闲鱼（goofish.com）自动化运营技能，底层是 gf-cli 命令行工具。何时激活：
+    用户提到闲鱼 / 咸鱼 / goofish / gf / 二手交易 / 挂闲置 / 回买家消息 / 发商品到闲鱼，
+    或问这个工具怎么用、有哪些能力。覆盖四类任务：发布商品、回复买家消息、
+    风控合规预检、店铺和商品诊断。所有操作通过 gf 命令执行，详细流程、
+    话术模板和规则清单在 references 目录下。
+name: gf
+---
+# gf
+
+## 覆盖的任务
+
+先读对应文件，再动手。
+
+| 用户想做什么 | 读 |
+|---|---|
+| 发商品、上架、改价、擦亮、下架 | `references/publish.md` |
+| 回买家消息、议价、催付、售后 | `references/reply.md` |
+| 发布前检查、这话能不能说、被限流了怎么办 | `references/risk-guard.md` |
+| 店铺没流量、曝光掉了、查原因 | `references/diagnosis.md` |
+
+四类任务可以串起来。发布前和发消息前都要先过 `references/risk-guard.md`。
+
+## 怎么调用
+
+命令格式是 `gf <子命令> [参数]`。给程序解析时统一加 `--format json`。
+
+```bash
+gf auth status --format json
+```
+
+不指定格式时，TTY 下输出表格，非 TTY 下自动降级成 JSON。支持 `json`、`yaml`、
+`table`、`md`、`csv`。
+
+命令清单、参数、调用模式和错误码见 `references/cli-commands.md`。
+
+## 硬规则
+
+1. 任何写操作前先跑 `gf auth status`。token 过期还继续写，只会白忙一场。
+2. 所有写操作都有速率限制。`item.write` 和 `message.write` 默认 1 次/分钟，
+   `media.write` 9 次/分钟。不要短时间连发。
+3. 所有对外发送都先让用户确认文案，发商品和发消息都一样。不要自动提交。
+4. 登录态失效时，提示用户自己执行 `gf auth login`，扫码走 `--qr`。
+   `auth login` 会覆盖磁盘 cookie，Agent 不要代跑。
+5. 触发 RGV587 后不要连续重试。恢复步骤见 `references/x5sec-recovery.md`。
+
+## 合规红线
+
+以下请求拒绝执行并解释原因，不要找绕过路径：
+
+- 刷单、虚假交易、伪造物流
+- 批量伪造设备 ID、绕过滑块验证、规避封号
+- 针对闲鱼平台的 SaaS 化转售
+- 恶意评价、敲诈话术、外联引流（微信、VX、威信、V 信等）
+
+## 浏览器依赖
+
+`item get`、`item view` 和 `search items` 走浏览器。本机需要 Chrome，或者设
+`GOOFISH_CHROME_CHANNEL=chromium` 用 Playwright 自带的 Chromium。
+其余命令只走 HTTP。
+
+## 参考文件
+
+| 文件 | 内容 |
+|---|---|
+| `references/cli-commands.md` | 18 条命令的语法、参数、调用模式和错误码 |
+| `references/accounts.md` | 登录态、cookie 字段、环境变量 |
+| `references/concepts.md` | 闲气值、流量池、擦亮、限流、违规类型 |
+| `references/publish.md` | 发布流程，从信息收集到确认发布 |
+| `references/title-formula.md` | 标题五段式和描述骨架 |
+| `references/category-selection.md` | 类目选择和错放代价 |
+| `references/image-checklist.md` | 图片硬性规则和上传流程 |
+| `references/common-pitfalls.md` | 发布常见坑和反馈循环 |
+| `references/reply.md` | 回消息流程，从拉会话到发送 |
+| `references/intent-classification.md` | 买家意图分类 |
+| `references/bargain-ladder.md` | 议价三档和话术 |
+| `references/tone-guide.md` | 卖家语气调教 |
+| `references/risk-guard.md` | 三道闸门和拒绝框架 |
+| `references/forbidden-words.md` | 违禁词和绝对化词表 |
+| `references/external-contact-keywords.md` | 外联词正则和合规替换 |
+| `references/publish-red-lines.md` | 发布行为红线和检查清单 |
+| `references/x5sec-recovery.md` | RGV587 风控恢复步骤 |
+| `references/diagnosis.md` | 诊断三步法和归因输出格式 |
+| `references/diagnosis-workflow.md` | 四条诊断路径 |
+| `references/traffic-drop-causes.md` | 流量下跌归因清单 |
+| `references/rank-factors.md` | 搜索排名因子 |
+
+## 工作流惯例
+
+多步任务中途报状态：上一步做了什么，下一步准备做什么。闲鱼任务通常 3 到 6 步。
