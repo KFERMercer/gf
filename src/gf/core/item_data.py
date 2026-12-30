@@ -60,6 +60,11 @@ def _extract_skus(raw_skus: Any) -> list[dict[str, Any]] | None:
 def normalize_item(
     raw: dict[str, Any], requested_id: str, *, compact: bool = False
 ) -> dict[str, Any]:
+    """Map a detail response onto the item output contract.
+
+    Raise `GoofishError` when `itemDO.itemId` is missing or differs from
+    `requested_id`. `compact` drops the `raw` key.
+    """
     data = raw.get("data") or {}
     item = data.get("itemDO") or {}
     seller = data.get("sellerDO") or {}

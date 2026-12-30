@@ -107,6 +107,11 @@ async def _run(item_id: str) -> dict[str, Any]:
     ],
 )
 def view(item_id: str) -> dict[str, Any]:
+    """View an item through the browser page response.
+
+    Returns normalized item fields plus seller and counter fields, and adds
+    `_image_urls_json` so table rendering can summarize the image list.
+    """
     normalized = _normalize_item_id(item_id)
 
     # Table rendering depends on a dict. image_urls stays a list in JSON and is

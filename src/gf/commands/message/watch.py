@@ -28,6 +28,10 @@ from gf.core.ws import (
     columns=[],
 )
 def watch() -> dict[str, Any]:
+    """Watch incoming IM messages and write each decoded event as JSONL to stdout.
+
+    Skips `/s/para` typing notices, prefers meta events, and runs until Ctrl-C.
+    """
     session = Session.load()
     logger.info(f"[watch] unb={session.unb} tracknick={session.tracknick}")
 

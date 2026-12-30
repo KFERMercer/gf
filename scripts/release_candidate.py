@@ -10,27 +10,37 @@ import subprocess
 
 
 def gh(*args: str):
+    """Run `gh` with `args` and return its decoded JSON output."""
     return json.loads(subprocess.check_output(["gh", *args], text=True))
 
 
 def output(**values) -> None:
+    """Append the values as `key=value` lines to the `GITHUB_OUTPUT` file."""
     with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
         for key, value in values.items():
             stream.write(f"{key}={value}\n")
 
 
 def require(condition: bool, message: str) -> None:
+    """Raise `ValueError` with `message` when `condition` is false."""
     if not condition:
         raise ValueError(message)
 
 
 def merge_subject(title: str) -> str:
+    """Strip the `[skip ci]` suffix and check the title is a release PR title."""
     subject = title.removesuffix(" [skip ci]")
     require(bool(re.fullmatch(r"chore\(main\): release \d+\.\d+\.\d+", subject)), "无效的发布标题")
     return subject
 
 
 def pull(number: int):
+    """Fetch release PR `number` and reject one that fails the release guards.
+
+    The PR must be authored by `github-actions[bot]`, target `main` in this
+    repository, come from a `release-please--` branch, carry the
+    `autorelease: pending` label, and have a full 40-character head SHA.
+    """
     repo = os.environ["GITHUB_REPOSITORY"]
     pr = gh("api", f"repos/{repo}/pulls/{number}")
     require(pr["user"]["login"] == "github-actions[bot]", "发布 PR 必须由 Actions 生成")
@@ -44,6 +54,11 @@ def pull(number: int):
 
 
 def main() -> None:
+    """Emit the verified release candidate in `prepare` mode, merge it in `merge` mode.
+
+    `prepare` writes the number, head SHA, base SHA, and version for later
+    steps. `merge` re-checks the head SHA and `main` before squash merging.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["prepare", "merge"])
     args = parser.parse_args()

@@ -13,6 +13,12 @@ from gf.core.item_page import ItemResponse
 
 
 async def verify_item(item_id: str, timeout: int) -> None:
+    """Wait in the sandbox browser until the platform accepts the target item.
+
+    Open the item page when the page does not already show it, print the prompt that asks
+    the user to finish the platform verification, and watch for a successful detail
+    response. Never solve the challenge or retry by itself.
+    """
     async with goofish_page() as page:
         observer = ItemResponse(page, item_id)
         try:
@@ -36,6 +42,7 @@ async def verify_item(item_id: str, timeout: int) -> None:
 
 
 def main() -> None:
+    """Run `verify_item` for the item ID and timeout given on the command line."""
     parser = argparse.ArgumentParser()
     parser.add_argument("item_id")
     parser.add_argument("--timeout", type=int, default=900)

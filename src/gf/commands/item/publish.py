@@ -55,7 +55,14 @@ def publish(
     ] = None,
     dry_run: bool = False,
 ) -> dict[str, Any]:
+    """Publish a new item with images, category, and default location.
 
+    Rejects bad input before uploading anything, then uploads images, recommends a
+    category when none is passed, resolves the default location, and submits under
+    the `item.write` budget. A failure returns partial progress with a submission
+    status; an unknown result asks for a read-back before retrying. `dry_run`
+    sends no request.
+    """
     # Reject deterministic input errors before any upload or publish submission.
     if not title.strip() or not desc.strip():
         raise GoofishError("标题和描述不能为空")

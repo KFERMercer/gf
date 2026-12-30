@@ -32,6 +32,12 @@ def _rpm(bucket: str = "") -> int:
 
 
 def check(bucket: str, *, account: str = "") -> None:
+    """Raise `RateLimitedError` when the bucket has no budget left, else record one hit.
+
+    The window is 60 seconds and the limit comes from `_rpm(bucket)`. With an `account`,
+    the hits under the per-account key and under the bare bucket name are counted
+    together. The error carries `retry_after`.
+    """
     window = 60.0
     rpm = _rpm(bucket)
     path = Path(os.environ.get("GOOFISH_LIMITER_PATH", str(STATE_PATH))).expanduser()
@@ -68,5 +74,10 @@ def check(bucket: str, *, account: str = "") -> None:
 
 @contextmanager
 def acquire(bucket: str, *, account: str = ""):
+    """Reserve one write for the bucket, then yield to the caller.
+
+    `check` consumes the budget before the body runs, so a failed attempt does not
+    refund it.
+    """
     check(bucket, account=account)
     yield

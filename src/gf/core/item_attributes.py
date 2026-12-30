@@ -17,6 +17,11 @@ _EMOJI_RE = re.compile("[\U0001f000-\U0001faff\ufe0f]")
 
 
 def validate_title(title: str) -> None:
+    """Reject an empty title, an over-long title, or one containing emoji.
+
+    The platform truncates titles beyond `TITLE_MAX_CHARS` without notice and refuses
+    emoji, so both are rejected before submission.
+    """
     if not title.strip():
         raise GoofishError("标题不能为空")
     if len(title) > TITLE_MAX_CHARS:
@@ -32,6 +37,11 @@ class AttributeResolutionError(GoofishError):
 
 
 def unwrap_recommendation(source: dict[str, Any]) -> dict[str, Any]:
+    """Unwrap the `data` object of a successful recommendation envelope.
+
+    Return `source` unchanged when it does not carry `ok: True` and a dict `data`,
+    so the caller can inspect whatever it got.
+    """
     if source.get("ok") is True and isinstance(source.get("data"), dict):
         return source["data"]
     return source
@@ -192,6 +202,11 @@ def _label(
 
 
 def parse_attrs(attrs: list[str] | None) -> list[tuple[str, str, bool]]:
+    """Parse `--attr` selections into key, value, and name-flag tuples.
+
+    A selection uses `属性名=值名` for names or `propertyId:valueId` for numeric IDs.
+    The third element is True for a name-based selection.
+    """
     result = []
     for selection in attrs or []:
         by_name = "=" in selection
@@ -214,6 +229,14 @@ def build_labels(
     include_category: bool = False,
     live_category: dict | None = None,
 ) -> list[dict]:
+    """Build the item label list that `--attr` selections describe.
+
+    Resolve every selection against the recommendation candidates and the existing
+    labels, and replace the labels whose property a selection targets. A selection
+    that is unknown, ambiguous, or missing a name raises `AttributeResolutionError`.
+    With `include_category`, insert the category label when the result lacks one.
+    `clear` drops every label except the category one.
+    """
     source = source or {}
     existing = existing or []
     selections = parse_attrs(attrs)

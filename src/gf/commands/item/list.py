@@ -71,6 +71,12 @@ def _extract_item(card_data: dict[str, Any]) -> dict[str, Any]:
     columns=["rank", "item_id", "title", "price", "status"],
 )
 def list_items(limit: int = 50) -> dict[str, Any]:
+    """List the account's items, newest first.
+
+    Follows `nextPage` pages until `limit` items are collected, deduplicating by
+    `item_id`. `limit` is clamped to 1 to 100, and the loop also stops after 50
+    pages or when a page adds no new item.
+    """
     session = Session.load()
     n = _normalize_limit(limit)
 

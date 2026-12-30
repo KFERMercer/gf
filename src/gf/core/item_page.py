@@ -74,6 +74,10 @@ class ItemResponse:
     """
 
     def __init__(self, page, item_id: str):
+        """Observe the page and queue the detail response for `item_id`.
+
+        The listeners stay installed until `close`.
+        """
         self.page = page
         self.item_id = item_id
         self.results: asyncio.Queue[dict | GoofishError] = asyncio.Queue()
@@ -128,6 +132,12 @@ class ItemResponse:
         self.results.put_nowait(result)
 
     async def wait(self, timeout: float = 20, *, allow_verification: bool = False) -> dict:
+        """Wait for the target item's detail response and return the raw body.
+
+        Raise the last capture error once the deadline passes. With
+        `allow_verification`, risk-control errors are skipped so the user can finish
+        verifying in the page; the error surfaces at the deadline instead.
+        """
         deadline = asyncio.get_running_loop().time() + timeout
         while True:
             try:
@@ -149,6 +159,7 @@ class ItemResponse:
             return result
 
     async def close(self) -> None:
+        """Remove the page listeners and cancel pending capture tasks."""
         self.page.remove_listener("request", self.request_handler)
         self.page.remove_listener("response", self.response_handler)
         self.page.remove_listener("requestfailed", self.failure_handler)
@@ -183,6 +194,10 @@ async def read_item_page(page, item_id: str, *, timeout: float = 20) -> dict:
 
 
 async def fetch_item_page(item_id: str) -> dict:
+    """Open the item detail page in a fresh browser page and read it.
+
+    `goofish_page` supplies the login state, and the page closes after one read.
+    """
     from .browser import goofish_page
 
     async with goofish_page() as page:

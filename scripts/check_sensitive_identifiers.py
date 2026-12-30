@@ -35,6 +35,7 @@ RULES = (
 
 
 def scan_text(text: str) -> list[tuple[int, str]]:
+    """Return the 1-based line number and description of every rule match in `text`."""
     findings: list[tuple[int, str]] = []
     for description, pattern in RULES:
         for match in pattern.finditer(text):
@@ -44,6 +45,10 @@ def scan_text(text: str) -> list[tuple[int, str]]:
 
 
 def repository_files(repository: Path) -> list[Path]:
+    """List files tracked or not ignored in the repository that still exist on disk.
+
+    `git ls-files` still reports files deleted locally but not committed yet.
+    """
     output = subprocess.check_output(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
         cwd=repository,
@@ -55,6 +60,10 @@ def repository_files(repository: Path) -> list[Path]:
 
 
 def main() -> int:
+    """Scan repository files and return 1 when a sensitive identifier is found.
+
+    Binary files and files that do not decode as UTF-8 are skipped.
+    """
     repository = Path(__file__).resolve().parents[1]
     findings: list[str] = []
 

@@ -94,6 +94,10 @@ def normalize_id(value: Any) -> str:
 
 
 def timestamp(value: Any) -> int | None:
+    """Return `value` as a positive integer timestamp, else None.
+
+    Booleans, non-numeric values, and numbers at or below zero do not count.
+    """
     if isinstance(value, bool):
         return None
     try:
@@ -104,6 +108,12 @@ def timestamp(value: Any) -> int | None:
 
 
 def parse_message(model: dict[str, Any], cid: str) -> dict[str, Any]:
+    """Parse one `userMessageModels` entry into a flat message record.
+
+    `cid` is the fallback when the message carries no id. A custom body that fails to
+    decode still yields a record, with `parse_error` set. `image_urls` appears only
+    when the message carries images.
+    """
     if not isinstance(model, dict) or not isinstance(model.get("message"), dict):
         raise GoofishError("消息记录缺少 message 对象")
     message = model.get("message") or {}
@@ -155,6 +165,10 @@ def parse_message(model: dict[str, Any], cid: str) -> dict[str, Any]:
 
 @asynccontextmanager
 async def history_connection(session: Session) -> AsyncIterator[Any]:
+    """Yield a registered IM connection with a running heartbeat.
+
+    The access token is read in a worker thread, and the heartbeat stops on exit.
+    """
     token = await asyncio.to_thread(get_access_token, session)
     async with connect(session) as ws:
         mids = await register(ws, session, token)
@@ -193,16 +207,17 @@ def _page_body(ack: dict[str, Any] | None) -> dict[str, Any]:
 
 
 async def read_page(ws: Any, cid: str, cursor: Any, page_size: int) -> dict[str, Any]:
+    """Request one page of a conversation and return the validated body."""
     mid = generate_mid()
     await _send_page_request(ws, mid, cid, cursor, page_size)
     return _page_body(await recv_ack(ws, mid, timeout=_PAGE_TIMEOUT))
 
 
 async def _dispatch_acks(ws: Any, waiting: dict[str, asyncio.Future[dict[str, Any]]]) -> None:
-    """The connection's only receiver.
+    """Dispatch each inbound frame to the request that waits on its mid.
 
-    Hands each reply to the request that waits for its mid and acks every other
-    inbound frame.
+    This is the connection's only receiver, so it runs until the connection drops. A
+    frame without a waiter is acked right away.
     """
     while True:
         frame = await _recv_json(ws, timeout=3.0)
@@ -219,6 +234,12 @@ async def _dispatch_acks(ws: Any, waiting: dict[str, asyncio.Future[dict[str, An
 async def read_history(
     session: Session, cid: str, page_size: int = 20, limit: int = 0, timeout: float = 30.0
 ) -> list[dict[str, Any]]:
+    """Read a conversation's messages in pages and return them in ascending time order.
+
+    Paging stops at `limit` or when the server reports no more pages, and a cursor that
+    does not advance is an error. Messages are keyed by server id, so one without an id
+    is kept once per occurrence.
+    """
     cid = normalize_id(cid)
     if not cid or "@" in cid:
         raise GoofishError("cid 必须是有效会话标识")

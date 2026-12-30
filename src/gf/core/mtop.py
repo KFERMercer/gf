@@ -44,6 +44,7 @@ _AUTH_KEYWORDS = (
 
 
 def default_headers() -> dict[str, str]:
+    """Return browser-like headers for the mtop H5 gateway."""
     return {
         "accept": "application/json",
         "accept-language": "en,zh-CN;q=0.9,zh;q=0.8,zh-TW;q=0.7,ja;q=0.6",

@@ -573,6 +573,11 @@ async def _run(query: str, limit: int, pages: int) -> dict[str, Any]:
     columns=["rank", "item_id", "title", "price", "condition", "brand", "location", "badge", "url"],
 )
 def search(query: str, limit: int = DEFAULT_LIMIT, pages: int = 1) -> dict[str, Any]:
+    """Search Xianyu items in the browser and collect cards across pages.
+
+    `pages` is clamped to 1 to 50 and `limit` to 1 to 200 after deduplication. A
+    failure mid-pagination returns the partial data through `PartialResultError`.
+    """
     q = str(query).strip()
     result = asyncio.run(_run(q, _normalize_limit(limit), _normalize_pages(pages)))
     result["query"] = q

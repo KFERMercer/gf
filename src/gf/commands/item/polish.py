@@ -21,6 +21,12 @@ _VERSION = "2.0"
     arguments=["item_id"],
 )
 def polish(item_id: str, *, dry_run: bool = False) -> dict[str, Any]:
+    """Refresh an on-sale item's visibility.
+
+    Reads `editDetail` first and refuses an item whose `itemStatus` is not `0`. The
+    polish call then runs under the `item.write` budget. `dry_run` sends no request
+    and returns the payload it would use.
+    """
     if not isinstance(item_id, str) or not item_id.isascii() or not item_id.isdigit():
         raise GoofishError("商品 ID 必须为非空 ASCII 数字")
     payload = {"itemId": item_id}

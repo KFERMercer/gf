@@ -1,4 +1,7 @@
-"""Long-lived sandbox browser process. The debug endpoint listens on the container loopback only."""
+"""Run the long-lived sandbox browser process.
+
+The debug endpoint listens on the container loopback only.
+"""
 
 from __future__ import annotations
 
@@ -13,6 +16,7 @@ PROFILE = cache_dir() / "desktop-profile"
 
 
 def main() -> None:
+    """Start the sandbox Chromium with the shared profile on the loopback debug port."""
     profile = PROFILE
     profile.mkdir(parents=True, exist_ok=True, mode=0o700)
     # Chrome treats a container stop as a system shutdown. The next start restores

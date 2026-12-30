@@ -1,3 +1,5 @@
+"""Public core API re-exported for commands and the CLI."""
+
 __all__ = [
     "AuthRequiredError",
     "BlockedError",

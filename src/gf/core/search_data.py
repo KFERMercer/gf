@@ -17,6 +17,13 @@ def _price(value: Any) -> str | None:
 
 
 def normalize_search(raw: dict[str, Any]) -> dict[str, Any]:
+    """Normalize a browser search response into items and result metadata.
+
+    Return `schema_unknown` when the control block or the result list is missing, or
+    when the control block reports results without an explicit `hasItems: true`. With
+    no results, `items` is empty, the parsed rows land in `recommendations`, and
+    `result_kind` is `empty`, `related_search`, or `search`.
+    """
     data = raw.get("data") or {}
     info = data.get("resultInfo") or {}
     control = info.get("searchResControlFields") if isinstance(info, dict) else None

@@ -17,6 +17,12 @@ from gf.core.mtop import call
     columns=["prov", "city", "area", "poi", "division_id"],
 )
 def default(longitude: float = 121.4737, latitude: float = 31.2304) -> dict[str, Any]:
+    """Get the account's default publish location.
+
+    Calls `mtop.taobao.idle.local.poi.get` with the given coordinates. Returns the
+    selected address together with the `all` candidates, or empty fields when no
+    address is set.
+    """
     session = Session.load()
     raw = call(
         session,

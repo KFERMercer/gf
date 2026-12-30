@@ -16,5 +16,10 @@ from gf.core.session import Session
 
 @contextmanager
 def write_operation(session: Session, bucket: str) -> Iterator[None]:
+    """Run the block under the circuit breaker and one reserved write budget.
+
+    The breaker raises `RiskControlError` while the account is cooling down, and the
+    limiter raises `RateLimitedError` when the budget for `bucket` is spent.
+    """
     with watch(account=session.unb), acquire(bucket, account=session.unb):
         yield

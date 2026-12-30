@@ -58,7 +58,6 @@ def _format_option() -> typer.Option:
 
 def _wrap(cmd: Command):
     """Wrap a registry function as a Typer callback with --format, rendering, and error handling."""
-
     # Reuse the command signature and add --format to it.
     import functools
     import inspect
@@ -111,6 +110,7 @@ def _wrap(cmd: Command):
 
 
 def build_app() -> typer.Typer:
+    """Discover commands and build the Typer app, grouped by namespace."""
     discover()
     subs: dict[str, typer.Typer] = defaultdict(lambda: typer.Typer(no_args_is_help=True))
 

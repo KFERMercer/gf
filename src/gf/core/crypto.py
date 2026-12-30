@@ -22,8 +22,12 @@ _ITERATIONS = 480_000
 
 @lru_cache(maxsize=1)
 def _derive_key(identity: str) -> bytes:
-    """One identity always derives the same key, so a command that touches the login state
-    several times derives it once."""
+    """Derive the Fernet key for an identity.
+
+    PBKDF2-HMAC-SHA256 over the identity and a fixed salt, then base64-url encoded.
+    One identity always derives the same key, so a command that touches the login
+    state several times derives it once.
+    """
     dk = hashlib.pbkdf2_hmac("sha256", identity.encode(), _SALT, _ITERATIONS)
     return base64.urlsafe_b64encode(dk)
 
@@ -33,11 +37,21 @@ def _machine_key() -> bytes:
 
 
 def encrypt_cookies(data: dict | list) -> bytes:
+    """Serialize and encrypt cookie records for this machine.
+
+    The key binds to the hostname and the username, so the ciphertext does not
+    decrypt on another machine.
+    """
     payload = json.dumps(data, ensure_ascii=False).encode()
     return Fernet(_machine_key()).encrypt(payload)
 
 
 def decrypt_cookies(raw: bytes) -> dict | list:
+    """Decrypt a token written by `encrypt_cookies`.
+
+    Raise `ValueError` when the token is invalid, for example when the file was
+    encrypted on another machine.
+    """
     try:
         plain = Fernet(_machine_key()).decrypt(raw)
     except InvalidToken as e:

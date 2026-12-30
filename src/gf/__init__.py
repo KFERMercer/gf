@@ -1,3 +1,5 @@
+"""Package version, resolved from the installed distribution metadata."""
+
 __all__ = ["__version__"]
 
 from importlib.metadata import PackageNotFoundError

@@ -12,5 +12,10 @@ from gf.core.guard import reset
     columns=["ok"],
 )
 def reset_guard() -> dict[str, bool]:
+    """Clear the persisted risk-control circuit breaker state.
+
+    Drops the shared and the per-account deadlines, so the next write is not held
+    back by the cooldown.
+    """
     reset()
     return {"ok": True}

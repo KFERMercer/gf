@@ -17,6 +17,11 @@ from gf.core.mtop import call
     columns=["unb", "tracknick", "nick", "valid"],
 )
 def status() -> dict[str, Any]:
+    """Check whether the stored login state is valid.
+
+    Calls `mtop.taobao.idlemessage.pc.loginuser.get` and reports the result instead
+    of raising: a failed call returns `valid=False` with the error text.
+    """
     session = Session.load()
     try:
         raw = call(

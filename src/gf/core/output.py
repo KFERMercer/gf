@@ -19,6 +19,8 @@ from rich.text import Text
 
 
 class Format(StrEnum):
+    """Output formats accepted by `--format`."""
+
     JSON = "json"
     YAML = "yaml"
     TABLE = "table"
@@ -118,10 +120,16 @@ def _markdown_cell(value: Any) -> str:
 
 
 def effective_format(fmt: Format) -> Format:
+    """Return `fmt`, or json when table output has no terminal to render to."""
     return Format.JSON if fmt is Format.TABLE and not sys.stdout.isatty() else fmt
 
 
 def render(data: Any, fmt: Format = Format.JSON, columns: list[str] | None = None) -> None:
+    """Print `data` in the effective format to stdout.
+
+    A dry-run payload and non-row data fall back to json. `columns` overrides the columns
+    derived from the data.
+    """
     fmt = effective_format(fmt)
     if (
         fmt is Format.TABLE

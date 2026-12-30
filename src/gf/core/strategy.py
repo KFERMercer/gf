@@ -6,6 +6,8 @@ from enum import StrEnum
 
 
 class Strategy(StrEnum):
+    """Authentication requirement of a command."""
+
     PUBLIC = "public"
     COOKIE = "cookie"
     WEBSOCKET = "ws"

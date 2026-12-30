@@ -79,6 +79,8 @@ def _coerce_records(cookies: dict[str, str] | list[CookieRecord]) -> list[Cookie
 
 @dataclass
 class Session:
+    """Cookie-backed HTTP client for Goofish APIs."""
+
     http: requests.Session
     unb: str
     tracknick: str
@@ -88,6 +90,7 @@ class Session:
 
     @classmethod
     def load(cls, cookie_path: Path | str | None = None) -> Session:
+        """Build a session from the cookie file at `cookie_path` or the resolved default."""
         path = resolve_cookie_path(cookie_path)
 
         records, digest = _load_or_bootstrap_cookies_with_digest(path)
@@ -112,8 +115,11 @@ class Session:
     def apply_cookie_records(
         self, records: list[CookieRecord], *, digest: str | None = None
     ) -> None:
-        """Update `http.cookies` and `cookie_records` in memory together, so a name that
-        exists on several domains does not collide."""
+        """Update `http.cookies` and `cookie_records` in memory together.
+
+        Drop every cookie jar entry that shares a name with a record first, so a name
+        that exists on several domains does not collide.
+        """
         flat = _records_to_flat(records)
         names_to_update = set(flat.keys())
         for cookie in list(self.http.cookies):
@@ -126,6 +132,7 @@ class Session:
 
     @property
     def h5_token(self) -> str:
+        """Return the token prefix of `_m_h5_tk`, or an empty string when it is missing."""
         raw = self.http.cookies.get("_m_h5_tk", "")
         return raw.split("_")[0] if raw else ""
 
@@ -137,8 +144,11 @@ def _load_or_bootstrap_cookies(path: Path) -> list[CookieRecord]:
 
 
 def _load_or_bootstrap_cookies_with_digest(path: Path) -> tuple[list[CookieRecord], str | None]:
-    """Load or bootstrap cookies, and also return the on-disk digest for compare-and-swap
-    writes."""
+    """Load or bootstrap cookies, and also return the on-disk digest.
+
+    The digest lets a later write-back compare and swap so it never overwrites a newer
+    login.
+    """
     if path.exists():
         cookies, digest = _load_cookies_with_digest(path)
         # Encrypt a plaintext file in place, but only while its digest is unchanged.
@@ -207,8 +217,11 @@ def save_cookies_if_unchanged(path: Path, cookies, expected_digest: str) -> bool
 
 
 def read_cookie_snapshot(path: Path) -> tuple[list[CookieRecord], str]:
-    """Read the records and the digest from one read, so a login that lands during decoding
-    survives the compare-and-swap write-back."""
+    """Read the records and the digest from one read.
+
+    Taking both from the same bytes keeps a login that lands during decoding from being
+    lost in the compare-and-swap write-back.
+    """
     path = path.resolve()
     try:
         with FileLock(str(path) + ".lock", timeout=5, mode=0o600):

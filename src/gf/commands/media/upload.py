@@ -22,7 +22,11 @@ UPLOAD_URL = "https://stream-upload.goofish.com/api/upload.api"
 
 
 def orient_jpeg(content: bytes) -> bytes:
-    """Optional Pillow: leave non-JPEG, unoriented and unreadable images byte-identical."""
+    """Orient a JPEG by its EXIF rotation before upload.
+
+    Without Pillow, or for a non-JPEG, unrotated, or unreadable image, return the
+    input bytes unchanged.
+    """
     stream = BytesIO(content)
     result = _oriented_stream(stream)
     return content if result is stream else result.read()
@@ -58,6 +62,11 @@ def _oriented_stream(stream: BinaryIO) -> BinaryIO:
 
 
 def validate_image_path(path: str) -> Path:
+    """Resolve and validate a local image path.
+
+    Raises when the file is missing, empty, or not recognizable as an image by its
+    extension.
+    """
     source = Path(path).expanduser()
     if not source.is_file() or source.stat().st_size == 0:
         raise GoofishError("图片文件不存在或为空")
@@ -68,6 +77,11 @@ def validate_image_path(path: str) -> Path:
 
 
 def validate_image_receipt(value: Any) -> dict[str, Any]:
+    """Validate an uploaded image receipt.
+
+    Accepts only HTTPS CDN URLs on `alicdn.com` or `goofish.com` hosts, and returns
+    `width` and `height` as positive ints.
+    """
     if not isinstance(value, dict):
         raise GoofishError("已上传图片必须包含 url、width、height")
     url = value.get("url")
@@ -109,6 +123,12 @@ def validate_image_receipt(value: Any) -> dict[str, Any]:
     write=True,
 )
 def upload(path: str) -> dict[str, Any]:
+    """Upload one image under the `media.write` budget.
+
+    Applies EXIF auto-orientation when Pillow is available and returns a receipt
+    only after the server confirms success. Risk-control markers raise
+    `RiskControlError`; the command never retries automatically.
+    """
     source = validate_image_path(path)
     session = Session.load()
     headers = {

@@ -232,6 +232,12 @@ def list_chats(
     fast: bool = False,
     exclude_system: bool = False,
 ) -> dict[str, Any]:
+    """List conversations by merging the HTTP baseline with bounded WS discovery.
+
+    Enriches each conversation with its latest message and sorts by activity time.
+    `fast` skips history enrichment, leaving metadata `pending` or `http`, and
+    `watch_secs=0` skips the WebSocket pass.
+    """
     if (
         fetch_num < 1
         or (watch_secs is not None and not 0 <= watch_secs < math.inf)

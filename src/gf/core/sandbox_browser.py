@@ -1,5 +1,7 @@
-"""Drive the resident sandbox browser one task at a time, and keep the real session instead of
-rebuilding a verified window."""
+"""Drive the resident sandbox browser one task at a time.
+
+Keep the verified session instead of rebuilding a window on every task.
+"""
 
 from __future__ import annotations
 
@@ -71,6 +73,12 @@ def _generation() -> str:
 
 @asynccontextmanager
 async def sandbox_page(*, cookies=None, persist_session: bool = True):
+    """Yield the resident browser page for one task, then save the session back.
+
+    The lock allows one task at a time to use the browser. The saved session only comes
+    back when it still matches the browser generation that wrote it, which keeps an old
+    snapshot from rolling back a new token.
+    """
     from .browser import _cookies_to_playwright
 
     source = resolve_cookie_path()

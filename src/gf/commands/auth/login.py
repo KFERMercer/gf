@@ -51,6 +51,11 @@ def login(
     qr: bool = False,
     qr_timeout: int | None = None,
 ) -> dict[str, object]:
+    """Import login state from a browser, a JSON file, a raw string, or a QR code.
+
+    Writes the imported cookies to `cookies.json` in the config directory and
+    rejects imports that lack `unb` or `_m_h5_tk`.
+    """
     target = DEFAULT_COOKIE_PATH
 
     if qr:

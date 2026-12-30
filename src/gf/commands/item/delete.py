@@ -14,6 +14,11 @@ from gf.core.write_operation import write_operation
     write=True,
 )
 def delete(item_id: str) -> dict[str, object]:
+    """Delist an item through `com.taobao.idle.item.delete` v1.1.
+
+    Runs under the `item.write` budget. `ok` is true only when a `ret` line contains
+    `SUCCESS`.
+    """
     session = Session.load()
     with write_operation(session, "item.write"):
         raw = call(

@@ -18,6 +18,11 @@ from gf.core.mtop import call
     columns=["item_id", "title", "price", "seller_nick", "status"],
 )
 def get(item_id: str, compact: bool = False) -> dict[str, Any]:
+    """Read one item's detail and normalize it.
+
+    Uses the item page response in the desktop sandbox and
+    `mtop.taobao.idle.pc.detail` v1.0 otherwise. `compact` drops the `raw` key.
+    """
     if os.environ.get("GOOFISH_DESKTOP_SANDBOX") == "1":
         if not str(item_id).isdigit():
             from gf.core.errors import GoofishError

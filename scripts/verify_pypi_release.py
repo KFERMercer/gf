@@ -17,6 +17,10 @@ from pathlib import Path
 
 
 def verify_cli(version: str) -> None:
+    """Install the exact version from PyPI with `uvx` and check its reported version.
+
+    The real CLI runs without account credentials.
+    """
     args = [
         "--refresh-package",
         "gf-cli",
@@ -33,6 +37,11 @@ def verify_cli(version: str) -> None:
 
 
 def main() -> None:
+    """Compare the local wheel and sdist against PyPI and check the published CLI.
+
+    Retries for up to ten attempts with 15 second gaps while PyPI catches up.
+    `--existing-only` compares the artifacts already on PyPI and stops there.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version")
     parser.add_argument("--dist", type=Path, required=True)

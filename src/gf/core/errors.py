@@ -14,23 +14,35 @@ from __future__ import annotations
 
 
 class GoofishError(Exception):
+    """Base class for every error this package raises.
+
+    The CLI prints the message and exits with `exit_code`, which each subclass overrides.
+    """
+
     exit_code = 1
 
     def __init__(self, message: str, *, raw: dict | None = None, hint: str | None = None):
+        """Keep the raw platform response so callers can read fields such as `ret`."""
         super().__init__(message)
         self.raw = raw
         self.hint = hint
 
 
 class AuthRequiredError(GoofishError):
+    """The login state is missing or invalid."""
+
     exit_code = 77
 
 
 class SignError(GoofishError):
+    """Request signing failed."""
+
     exit_code = 78
 
 
 class RateLimitedError(GoofishError):
+    """A local or platform rate limit rejected the request."""
+
     exit_code = 75
 
 
@@ -41,6 +53,8 @@ class RiskControlError(GoofishError):
 
 
 class NotFoundError(GoofishError):
+    """The API reported that no matching resource exists."""
+
     exit_code = 79
 
 
@@ -60,6 +74,11 @@ class PartialResultError(GoofishError):
     """A failed operation still produced consumable data; keep both the data and the failure."""
 
     def __init__(self, message: str, data: dict, error: dict, *, exit_code: int = 1):
+        """Keep the partial data and the platform error next to the message.
+
+        The CLI renders `data` before exiting with `exit_code`, so a failed operation
+        still hands over what it managed to fetch.
+        """
         super().__init__(message)
         self.data = data
         self.error = error

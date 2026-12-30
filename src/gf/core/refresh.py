@@ -122,6 +122,10 @@ async def _refresh_async(inject: list[dict[str, str]]) -> list[dict[str, str]]:
 
 
 def is_enabled() -> bool:
+    """Return whether the Playwright cookie refresh is enabled.
+
+    `GOOFISH_AUTO_REFRESH_TOKEN=0` disables it, for CI or a custom refresh strategy.
+    """
     return os.environ.get("GOOFISH_AUTO_REFRESH_TOKEN") != "0"
 
 

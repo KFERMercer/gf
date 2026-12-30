@@ -47,7 +47,11 @@ def recommend(
     title: str,
     images_json: str = "[]",
 ) -> dict[str, Any]:
-    """images_json is a JSON string: [{"url":"...","width":1024,"height":1024}, ...]"""
+    """Parse `images_json` into image receipts for the recommendation request.
+
+    Expects a JSON array of receipts such as
+    `[{"url":"...","width":1024,"height":1024}]`, with at most 9 entries.
+    """
     if not title.strip():
         raise GoofishError("类目推荐标题不能为空")
     try:

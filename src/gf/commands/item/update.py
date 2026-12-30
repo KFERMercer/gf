@@ -96,6 +96,12 @@ def update(
         str, typer.Option(help="gf category recommend 输出的 JSON；用于解析新属性值")
     ] = "",
 ) -> dict[str, Any]:
+    """Edit an on-sale item's price, title, description, images, or attributes.
+
+    Fetches `editDetail` and writes back only the passed fields. Lead items fall
+    back to the generic edit path when the PC path rejects them. `dry_run` sends
+    no request and lists the fields it would overwrite.
+    """
     parse_attrs(attr)
     try:
         attribute_source = json.loads(attributes_json) if attributes_json else {}

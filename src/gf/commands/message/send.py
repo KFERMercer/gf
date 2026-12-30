@@ -50,6 +50,11 @@ def send(
     image_height: int = 0,
     item_id: str = "",
 ) -> dict[str, Any]:
+    """Send one text or image message to a conversation over IM.
+
+    Creates the chat first when `item_id` is passed. `ok` means the send ack code
+    was 200, not that the peer received the message.
+    """
     session = Session.load()
     with write_operation(session, "message.write"):
         return asyncio.run(

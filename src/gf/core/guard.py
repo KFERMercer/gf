@@ -53,6 +53,11 @@ def _validate(state: dict) -> None:
 
 
 def check(*, account: str = "") -> None:
+    """Raise `RiskControlError` while a break for the account is still active.
+
+    Compare the shared `until` field with the deadline stored for `account` and use
+    the later one. The error message carries the remaining seconds.
+    """
     with locked_state(_path()) as state:
         _validate(state)
         until = max(state.get("until", 0), state.get("accounts", {}).get(_key(account), 0))
@@ -64,6 +69,12 @@ def check(*, account: str = "") -> None:
 
 
 def trip(reason: str = "", *, account: str = "") -> None:
+    """Persist a break that lasts `GOOFISH_CIRCUIT_BREAK_MINUTES`.
+
+    Store the deadline under the hashed `account` when one is given, and in the shared
+    `until` field otherwise. An invalid existing state raises `GoofishError` before any
+    break is written.
+    """
     with locked_state(_path()) as state:
         _validate(state)
         until = time.time() + _break_seconds()
@@ -74,6 +85,11 @@ def trip(reason: str = "", *, account: str = "") -> None:
 
 
 def reset() -> None:
+    """Clear the local circuit break state.
+
+    Write an empty object under the state lock, dropping the shared and the
+    per-account deadlines.
+    """
     path = _path()
     path.parent.mkdir(parents=True, exist_ok=True)
     with FileLock(str(path) + ".lock", timeout=5, mode=0o600):
@@ -82,6 +98,11 @@ def reset() -> None:
 
 @contextmanager
 def watch(*, account: str = ""):
+    """Check the breaker, then trip it when the body reports risk control.
+
+    Re-raise the `RiskControlError` unchanged. When persisting the break fails, append
+    a hint that tells the operator to stop writing and inspect the guard directory.
+    """
     check(account=account)
     try:
         yield

@@ -29,6 +29,11 @@ from pathlib import Path
 
 
 def publish_one(folder: Path) -> None:
+    """Publish one item folder through `gf item publish`.
+
+    `meta.json` supplies the title, description, and yuan price. PNG images come
+    before JPG images, each group sorted by name.
+    """
     meta_path = folder / "meta.json"
     if not meta_path.exists():
         raise FileNotFoundError(f"{folder} 缺 meta.json")
@@ -59,6 +64,11 @@ def publish_one(folder: Path) -> None:
 
 
 def main() -> None:
+    """Publish every subdirectory of the given root in name order.
+
+    Sleeps 65 seconds between items to stay inside the one write per minute
+    token bucket budget.
+    """
     if len(sys.argv) != 2:
         print(__doc__)
         sys.exit(1)

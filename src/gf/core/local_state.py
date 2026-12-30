@@ -20,6 +20,11 @@ from gf.core.errors import GoofishError
 
 
 def read_json(path: Path) -> dict[str, Any]:
+    """Load a JSON object from `path`, or return an empty dict when the file is missing.
+
+    Raise `GoofishError` when the file is unreadable or holds something other than a
+    JSON object. The original file stays in place.
+    """
     if not path.exists():
         return {}
     try:
@@ -32,6 +37,7 @@ def read_json(path: Path) -> dict[str, Any]:
 
 
 def atomic_write(path: Path, value: dict[str, Any]) -> None:
+    """Write `value` as JSON through `atomic_write_bytes`."""
     atomic_write_bytes(path, json.dumps(value, allow_nan=False).encode())
 
 
@@ -53,6 +59,12 @@ def atomic_write_bytes(path: Path, value: bytes) -> None:
 
 @contextmanager
 def locked_state(path: Path) -> Iterator[dict[str, Any]]:
+    """Hold the lock on `path` while the caller reads and mutates the state.
+
+    The body receives the current object. Its changes are written back when the body
+    returns and skipped when the body raises. A lock timeout and an `OSError` surface as
+    `GoofishError`.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         with FileLock(str(path) + ".lock", timeout=5, mode=0o600):

@@ -41,6 +41,11 @@ def run(name: str, *commands: list[str], **env: str) -> bool:
 
 
 def main() -> int:
+    """Run every check and return 0 only when all of them pass.
+
+    The build and both dependency installs start in parallel. Each test job
+    installs the wheel built in this run instead of the working tree.
+    """
     with ThreadPoolExecutor() as pool:
         built = pool.submit(run, "构建", ["uv", "build", "--clear"])
 

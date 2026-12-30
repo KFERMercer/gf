@@ -24,6 +24,7 @@ _NON_BASE64 = re.compile(r"[^A-Za-z0-9+/]")
 
 
 def generate_sign(t: str, token: str, data: str) -> str:
+    """Return the MD5 hex digest of `token&t&appKey&data`."""
     raw = f"{token}&{t}&{_APP_KEY}&{data}"
     return hashlib.md5(raw.encode("utf-8"), usedforsecurity=False).hexdigest()
 
@@ -51,10 +52,12 @@ def _unique_ms() -> int:
 
 
 def generate_mid() -> str:
+    """Return an IM mid shaped like `<random digits><stamp> 0`."""
     return f"{random.randrange(1000)}{_unique_ms()} 0"
 
 
 def generate_uuid() -> str:
+    """Return an IM message UUID shaped like `-<stamp>1`."""
     return f"-{_unique_ms()}1"
 
 

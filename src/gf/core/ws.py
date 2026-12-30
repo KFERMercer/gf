@@ -256,6 +256,7 @@ async def send_image(
     width: int,
     height: int,
 ) -> str:
+    """Send one image message. Return the mid used to track the reply."""
     return await _send_custom(
         ws,
         myid=myid,
@@ -362,6 +363,11 @@ def cid_from_create_ack(ack: dict[str, Any] | None) -> str:
 
 
 def normalize_session_type(value: Any) -> int:
+    """Coerce the value to an int, or return 0 when it is missing or malformed.
+
+    `list_chats` treats 0 and 1 as normal conversations and drops the rest as system
+    chats, so an unknown type returns 0 and stays visible.
+    """
     try:
         return int(value or 0)
     except (ValueError, TypeError, OverflowError):
@@ -680,7 +686,10 @@ def extract_push_messages(msg: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def extract_push_message(msg: dict[str, Any]) -> dict[str, Any] | None:
-    """[deprecated] Return the first payload. Use extract_push_messages instead."""
+    """Return the first payload of the push package, or None when it is empty.
+
+    Deprecated. Prefer `extract_push_messages`, which keeps every payload in the frame.
+    """
     batch = extract_push_messages(msg)
     return batch[0] if batch else None
 

@@ -13,6 +13,8 @@ from gf.core.strategy import Strategy
 
 @dataclass
 class Command:
+    """Metadata and entry point of one registered command."""
+
     namespace: str
     name: str
     description: str
@@ -24,6 +26,7 @@ class Command:
 
     @property
     def full_name(self) -> str:
+        """Return the dotted CLI path of the command."""
         return f"{self.namespace}.{self.name}"
 
 
@@ -40,7 +43,11 @@ def command(
     arguments: list[str] | None = None,
     write: bool = False,
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-    """Decorator that registers a function as a command."""
+    """Register the decorated function as a command.
+
+    Raise `RuntimeError` when `namespace` and `name` are already registered. Return the
+    function unchanged.
+    """
 
     def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
         cmd = Command(
@@ -62,10 +69,12 @@ def command(
 
 
 def registry() -> dict[str, Command]:
+    """Return a copy of the commands registered so far, keyed by full name."""
     return dict(_REGISTRY)
 
 
 def iter_commands() -> Iterator[Command]:
+    """Iterate the registered commands in registration order."""
     return iter(_REGISTRY.values())
 
 

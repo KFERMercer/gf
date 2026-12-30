@@ -174,8 +174,11 @@ async def _login_via_qr_async(timeout: int) -> list[CookieRecord]:
 
 
 def _resolve_timeout(timeout: int | None) -> int:
-    """Use the argument, else `GOOFISH_QR_TIMEOUT`, else the default. A non-integer value
-    falls back instead of failing the CLI."""
+    """Resolve the QR login timeout in seconds.
+
+    Prefer the argument, then `GOOFISH_QR_TIMEOUT`, then the default. A non-integer value
+    falls back instead of failing the CLI.
+    """
     if timeout is not None:
         return timeout
     raw = os.environ.get("GOOFISH_QR_TIMEOUT")
