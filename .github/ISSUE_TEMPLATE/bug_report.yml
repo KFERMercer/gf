@@ -5,7 +5,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: gf-cli 版本
+      label: gfsk 版本
       placeholder: "运行 `gf version` 获取"
     validations:
       required: true

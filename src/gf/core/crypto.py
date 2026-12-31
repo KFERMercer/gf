@@ -16,7 +16,7 @@ from functools import lru_cache
 
 from cryptography.fernet import Fernet, InvalidToken
 
-_SALT = b"gf-cli-cookie-enc-v1"
+_SALT = b"gf-cookie-enc-v1"
 _ITERATIONS = 480_000
 
 
@@ -33,7 +33,7 @@ def _derive_key(identity: str) -> bytes:
 
 
 def _machine_key() -> bytes:
-    return _derive_key(f"{platform.node()}:{getpass.getuser()}:gf-cli")
+    return _derive_key(f"{platform.node()}:{getpass.getuser()}:gf")
 
 
 def encrypt_cookies(data: dict | list) -> bytes:

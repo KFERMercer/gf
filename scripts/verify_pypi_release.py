@@ -23,16 +23,16 @@ def verify_cli(version: str) -> None:
     """
     args = [
         "--refresh-package",
-        "gf-cli",
+        "gfsk",
         "--default-index",
         "https://pypi.org/simple",
         "--from",
-        f"gf-cli=={version}",
+        f"gfsk=={version}",
     ]
     result = subprocess.run(
         ["uvx", *args, "gf", "version"], check=True, capture_output=True, text=True, timeout=180
     )
-    if result.stdout.strip() != f"gf-cli {version}":
+    if result.stdout.strip() != f"gfsk {version}":
         raise ValueError("PyPI 安装后的 CLI 版本不一致")
 
 
@@ -55,7 +55,7 @@ def main() -> None:
     for attempt in range(1, 11):
         try:
             request = urllib.request.Request(
-                "https://pypi.org/simple/gf-cli/",
+                "https://pypi.org/simple/gfsk/",
                 headers={
                     "Accept": "application/vnd.pypi.simple.v1+json",
                     "Cache-Control": "no-cache",
@@ -63,8 +63,8 @@ def main() -> None:
             )
             with urllib.request.urlopen(request, timeout=20) as response:
                 data = json.load(response)
-            wheel_prefix = "gf_cli-" + args.version + "-"
-            sdists = {"gf_cli-" + args.version + ".tar.gz", "gf-cli-" + args.version + ".tar.gz"}
+            wheel_prefix = "gfsk-" + args.version + "-"
+            sdists = {"gfsk-" + args.version + ".tar.gz"}
             files = {
                 value["filename"]: value
                 for value in data["files"]

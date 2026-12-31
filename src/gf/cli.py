@@ -132,7 +132,7 @@ def version_cmd():
     """Print the version number."""
     from gf import __version__
 
-    print(f"gf-cli {__version__}")
+    print(f"gfsk {__version__}")
 
 
 @app.command(name="list-commands")

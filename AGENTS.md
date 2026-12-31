@@ -1,6 +1,6 @@
 # AGENTS.md
 
-这个仓库是 `gf-cli`，闲鱼（goofish）自动化 CLI。用户装好后敲 `gf`，跑发布商品、回复买家、诊断店铺这类操作。
+这个仓库是 `gfsk`，闲鱼（goofish）自动化 CLI。用户装好后敲 `gf`，跑发布商品、回复买家、诊断店铺这类操作。
 
 本文只写仓库特有的约束。通用行为规范见全局 `AGENTS.md`，面向人的贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 

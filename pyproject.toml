@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "gf-cli"
+name = "gfsk"
 version = "0.12.10"
 description = "闲鱼 CLI — 为闲鱼自动化运营提供结构化命令。"
 readme = "README.md"

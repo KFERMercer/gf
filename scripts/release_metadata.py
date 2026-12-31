@@ -23,13 +23,13 @@ def git(*args: str) -> str:
 
 
 def locked_self(lock: dict) -> dict:
-    """Return the single `gf-cli` entry of the parsed `uv.lock`.
+    """Return the single `gfsk` entry of the parsed `uv.lock`.
 
     `uv sync` rewrites its version to match `pyproject.toml`.
     """
-    entries = [p for p in lock.get("package", []) if p.get("name") == "gf-cli"]
+    entries = [p for p in lock.get("package", []) if p.get("name") == "gfsk"]
     if len(entries) != 1:
-        raise ValueError("uv.lock 必须恰好包含一个 gf-cli 条目")
+        raise ValueError("uv.lock 必须恰好包含一个 gfsk 条目")
     return entries[0]
 
 
@@ -37,7 +37,7 @@ def normalize(path: str, content: str, version: str):
     """Replace the release version with the literal `VERSION` in file content.
 
     Parsed files (`pyproject.toml`, `.release-please-manifest.json`, `uv.lock`)
-    keep their structure; other files get a plain `gf-cli==<version>` rewrite.
+    keep their structure; other files get a plain `gfsk==<version>` rewrite.
     """
     if path == ".release-please-manifest.json":
         value = json.loads(content)
@@ -51,7 +51,7 @@ def normalize(path: str, content: str, version: str):
         value = tomllib.loads(content)
         locked_self(value)["version"] = "VERSION"
         return value
-    return content.replace("gf-cli==" + version, "gf-cli==VERSION")
+    return content.replace("gfsk==" + version, "gfsk==VERSION")
 
 
 def check(tag: str = "", base: str = "") -> str:
@@ -69,7 +69,7 @@ def check(tag: str = "", base: str = "") -> str:
     if json.loads((ROOT / ".release-please-manifest.json").read_text()) != {".": version}:
         raise ValueError("release-please manifest 与 Python 版本不一致")
     if locked_self(tomllib.loads((ROOT / "uv.lock").read_text()))["version"] != version:
-        raise ValueError("uv.lock 中 gf-cli 的版本与 Python 版本不一致")
+        raise ValueError("uv.lock 中 gfsk 的版本与 Python 版本不一致")
     if base:
         if not re.fullmatch(r"[0-9a-f]{40}", base):
             raise ValueError("基线必须是完整 commit SHA")

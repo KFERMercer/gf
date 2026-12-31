@@ -42,7 +42,7 @@ gf item update <商品 ID> --attr '品牌=雅浚' --attr '1:2'
 
 标题最多 30 个字符，中英文都按 1 个计，且不能含 emoji。平台会把超长的标题静默截断，含 emoji 的标题直接拒绝。本地提前报错，避免标题被悄悄改短。
 
-JPEG 上传时，装了 Pillow 就自动纠正 EXIF 方向。装法是 `pip install "gf-cli[images]"`。没装 Pillow 就原样上传，只记一条 debug 日志。
+JPEG 上传时，装了 Pillow 就自动纠正 EXIF 方向。装法是 `pip install "gfsk[images]"`。没装 Pillow 就原样上传，只记一条 debug 日志。
 
 ## 平台数据形状
 

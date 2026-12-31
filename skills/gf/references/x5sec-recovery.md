@@ -78,7 +78,7 @@ gf auth reset-guard → 再跑原命令 → 仍失败 → 服务端风控
 
 ## 自动化刷新的限度
 
-gf-cli 会自动刷 token，也会自动点“快速进入”。这些动作只能处理 session 过期，处理不了风控。
+gfsk 会自动刷 token，也会自动点“快速进入”。这些动作只能处理 session 过期，处理不了风控。
 
 ```
 FAIL_SYS_TOKEN_EXOIRED   → 自动刷 token
