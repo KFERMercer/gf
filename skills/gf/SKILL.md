@@ -17,6 +17,7 @@ name: gf
 | 回买家消息、议价、催付、售后 | `references/reply.md` |
 | 发布前检查、这话能不能说、被限流了怎么办 | `references/risk-guard.md` |
 | 店铺没流量、曝光掉了、查原因 | `references/diagnosis.md` |
+| 作为买家找东西、比价、看商品详情 | `references/browse-goods.md` |
 
 这些任务可以组合使用。发布前和发消息前都要先过 `references/risk-guard.md`。
 
@@ -71,6 +72,7 @@ gf auth status
 | `references/cli-commands.md` | 18 条命令的语法、参数、调用模式和错误码 |
 | `references/accounts.md` | 登录态、cookie 字段、环境变量 |
 | `references/concepts.md` | 闲气值、流量池、擦亮、限流、违规类型 |
+| `references/browse-goods.md` | 买家视角搜索、比价和商品详情 |
 | `references/publish.md` | 发布流程，从信息收集到确认发布 |
 | `references/title-formula.md` | 标题五段式和描述骨架 |
 | `references/category-selection.md` | 类目选择和错放代价 |
