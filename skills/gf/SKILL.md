@@ -18,7 +18,7 @@ name: gf
 | 发布前检查、这话能不能说、被限流了怎么办 | `references/risk-guard.md` |
 | 店铺没流量、曝光掉了、查原因 | `references/diagnosis.md` |
 
-四类任务可以串起来。发布前和发消息前都要先过 `references/risk-guard.md`。
+这些任务可以组合使用。发布前和发消息前都要先过 `references/risk-guard.md`。
 
 ## 怎么调用
 
@@ -44,7 +44,7 @@ gf auth status
 
 ## 合规红线
 
-以下请求拒绝执行并解释原因，不要找绕过路径：
+以下请求直接拒绝，说明原因，不要找绕过路径：
 
 - 刷单、虚假交易、伪造物流
 - 批量伪造设备 ID、绕过滑块验证、规避封号
@@ -53,7 +53,7 @@ gf auth status
 
 ## 浏览器依赖
 
-`item view` 和 `search items` 的数据来自浏览器页面，`managed` 模式默认用系统 Chrome。
+`item view` 和 `search items` 从浏览器页面取数，`managed` 模式默认用系统 Chrome。
 环境中没有 Chrome 时，设 `GOOFISH_CHROME_CHANNEL=chromium`，用 Playwright 自带的 Chromium。
 
 也可以连接已开启 CDP 的远程浏览器，用 `gf remote run <命令>`。
@@ -92,4 +92,4 @@ gf auth status
 
 ## 工作流惯例
 
-多步任务中途报状态：上一步做了什么，下一步准备做什么。闲鱼任务通常 3 到 6 步。
+多步任务中途汇报进度：上一步做了什么，下一步准备做什么。闲鱼任务通常 3～6 步。
