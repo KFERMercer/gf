@@ -113,7 +113,27 @@ gf item view <item_id>
 
 ### 汇总
 
-挑出符合用户条件的商品，按用户的条件排序。每件附上链接、价格和影响判断的字段。可疑点单独列出，写清证据。
+挑出符合用户条件的商品，按用户的条件排序。每件附上链接、价格、首图和影响判断的字段。可疑点单独列出，写清证据。
+
+首图是 `image_urls` 的第一张，每件只附这一张。先下载到本地，再放进报告。
+
+```bash
+mkdir -p /tmp/gf-goods
+curl -fsSL -o /tmp/gf-goods/<item_id>.jpg "<首图链接>"
+file /tmp/gf-goods/<item_id>.jpg
+```
+
+`file` 的输出里要有 `JPEG` 或 `PNG`，按结果定扩展名。`curl -f` 只在状态码出错时失败，拿到 200 的 HTML 错误页也算成功。没有 `file` 就看文件大小，错误页只有几百字节。
+
+报告里这样引用，图片单独占一行：
+
+```markdown
+![<商品标题> 首图](/tmp/gf-goods/<item_id>.jpg)
+```
+
+下载失败时，在这件商品下面写“首图取不到”并附上原始链接。不要用占位图，也不要拿别的商品图顶替。
+
+图片只用来展示。下载完不要读图片内容，省上下文。
 
 ## 判断商品和卖家
 
@@ -126,7 +146,7 @@ gf item view <item_id>
 | 卖家信用 | `seller_credit`、`seller_score` | 等级低要提醒 |
 | 卖家活跃度 | `reply_ratio_24h`、`reply_interval` | 回复率低，交易体验会差 |
 | 热度 | `collect_count`、`want_count` | 收藏多说明关注度高，不等于东西好 |
-| 图片 | `image_urls`、`image_count` | 描述和实物图对不上要提醒 |
+| 图片 | `image_urls`、`image_count` | 首图放进报告；图里内容不读 |
 
 同类结果按 `price` 看价格区间。用中位数比，只看最低价不稳。`original_price` 是划线价，不代表历史成交价。
 
