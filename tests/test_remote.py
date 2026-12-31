@@ -122,15 +122,15 @@ async def test_remote_mode_requires_a_cdp_address_without_local_fallback(monkeyp
             pass
 
 
-def test_browser_mode_defaults_to_managed_and_rejects_sandbox(monkeypatch):
+def test_browser_mode_defaults_to_managed_and_rejects_unknown_modes(monkeypatch):
     assert browser.browser_mode() == "managed"
     for alias in ("managed", "playwright", "local", "chrome"):
         monkeypatch.setenv("GOOFISH_BROWSER", alias)
         assert browser.browser_mode() == "managed"
     monkeypatch.setenv("GOOFISH_BROWSER", "remote")
     assert browser.browser_mode() == "remote"
-    monkeypatch.setenv("GOOFISH_BROWSER", "sandbox")
-    with pytest.raises(BrowserBackendError, match="managed"):
+    monkeypatch.setenv("GOOFISH_BROWSER", "docker")
+    with pytest.raises(BrowserBackendError, match="managed or remote"):
         browser.browser_mode()
 
 
@@ -142,11 +142,6 @@ def test_remote_endpoint_accepts_host_port_and_mode_shorthand(monkeypatch):
     assert remote_browser.resolve_endpoint() == "http://10.0.0.3:9222"
     with pytest.raises(BrowserBackendError, match="Invalid"):
         remote_browser.resolve_endpoint("127.0.0.1")
-
-
-def test_sandbox_command_is_gone():
-    result = runner.invoke(app, ["sandbox", "status"])
-    assert result.exit_code != 0
 
 
 @pytest.mark.parametrize("signal", ["新会话", "平台确认"])
