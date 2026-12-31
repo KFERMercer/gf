@@ -1,7 +1,6 @@
 # CLI 命令速查
 
-命令清单来自 `gf list-commands`，共 18 条。每条命令都支持
-`--format json|yaml|table|md|csv`。非 TTY 下默认降级成 JSON。
+命令清单来自 `gf list-commands`，共 18 条。默认输出 JSON。
 
 ## 账号与环境
 
@@ -95,6 +94,8 @@
 | `gf remote browse --item-id <商品 ID>` | 保留详情页，等你完成平台验证，`--timeout` 改等待秒数 |
 
 `gf remote` 和它的子命令都接受 `--cdp`。
+
+`status`、`login`、`browse` 都接受 `--format json|yaml|table|md|csv`，不指定时默认输出 JSON。`remote run` 的 `--format` 原样传给内部命令。
 
 ## 调用模式速记
 

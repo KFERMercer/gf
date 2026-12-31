@@ -1,7 +1,4 @@
-"""Render command output as json, yaml, table, md, or csv.
-
-Table format degrades to json when stdout is not a TTY.
-"""
+"""Render command output as json, yaml, table, md, or csv."""
 
 from __future__ import annotations
 
@@ -119,18 +116,12 @@ def _markdown_cell(value: Any) -> str:
     return text.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>")
 
 
-def effective_format(fmt: Format) -> Format:
-    """Return `fmt`, or json when table output has no terminal to render to."""
-    return Format.JSON if fmt is Format.TABLE and not sys.stdout.isatty() else fmt
-
-
 def render(data: Any, fmt: Format = Format.JSON, columns: list[str] | None = None) -> None:
     """Print `data` in the effective format to stdout.
 
     A dry-run payload and non-row data fall back to json. `columns` overrides the columns
     derived from the data.
     """
-    fmt = effective_format(fmt)
     if (
         fmt is Format.TABLE
         and isinstance(data, dict)

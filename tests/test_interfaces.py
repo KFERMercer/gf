@@ -6,16 +6,11 @@ import json
 
 import pytest
 
-from gf.core import output
 from gf.core.output import Format, render
 
 
 @pytest.fixture
-def printed(capsys, monkeypatch):
-    # Under pytest, stdout is not a terminal, so the default downgrades tables
-    # to JSON.
-    monkeypatch.setattr(output, "effective_format", lambda fmt: fmt)
-
+def printed(capsys):
     def run(data, fmt, columns=None):
         render(data, fmt, columns)
         return capsys.readouterr().out
@@ -58,6 +53,9 @@ def test_dry_run_preview_is_never_cut_down_to_a_table(printed):
     assert json.loads(printed(preview, Format.TABLE, ["item_id"])) == preview
 
 
-def test_piped_output_is_json(capsys):
-    render({"items": [], "total": 0}, Format.TABLE, ["id"])
-    assert json.loads(capsys.readouterr().out) == {"items": [], "total": 0}
+def test_explicit_table_is_not_downgraded_when_piped(capsys):
+    render([{"id": "a"}], Format.TABLE, ["id"])
+    out = capsys.readouterr().out
+    assert "a" in out
+    with pytest.raises(json.JSONDecodeError):
+        json.loads(out)

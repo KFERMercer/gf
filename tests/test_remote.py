@@ -274,6 +274,15 @@ def test_remote_status_honors_format(monkeypatch):
     }
 
 
+def test_remote_status_keeps_an_explicit_table_when_stdout_is_not_a_terminal(monkeypatch):
+    monkeypatch.setattr(remote_browser, "_version", lambda endpoint=None: {"Browser": "Chrome/146"})
+    result = runner.invoke(app, ["remote", "status", "--format", "table"])
+    assert result.exit_code == 0
+    assert "127.0.0.1:9222" in result.stdout
+    with pytest.raises(json.JSONDecodeError):
+        json.loads(result.stdout)
+
+
 @pytest.mark.parametrize(("valid", "code"), [(True, 0), (False, 77)])
 def test_remote_login_is_confirmed_by_the_platform_and_never_printed(monkeypatch, valid, code):
     replies = [

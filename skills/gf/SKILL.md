@@ -24,14 +24,13 @@ name: gf
 
 ## 怎么调用
 
-命令格式是 `gf <子命令> [参数]`。给程序解析时统一加 `--format json`。
+命令格式是 `gf <子命令> [参数]`。
 
 ```bash
-gf auth status --format json
+gf auth status
 ```
 
-不指定格式时，TTY 下输出表格，非 TTY 下自动降级成 JSON。支持 `json`、`yaml`、
-`table`、`md`、`csv`。
+`--format` 可选 `json`（默认）、`yaml`、`table`、`md`、`csv`。
 
 命令清单、参数、调用模式和错误码见 `references/cli-commands.md`。
 

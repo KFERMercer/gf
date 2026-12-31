@@ -12,7 +12,7 @@ from typer.core import TyperCommand
 
 from gf.core import GoofishError, iter_commands
 from gf.core.errors import PartialResultError
-from gf.core.output import Format, effective_format, render
+from gf.core.output import Format, render
 from gf.core.registry import Command, discover
 from gf.remote.cli import app as remote_app
 
@@ -47,15 +47,6 @@ class _ItemUpdateCommand(TyperCommand):
         return super().parse_args(ctx, expanded)
 
 
-def _format_option() -> typer.Option:
-    return typer.Option(
-        Format.TABLE.value,
-        "--format",
-        "-f",
-        help="Output format: json/yaml/table/md/csv",
-    )
-
-
 def _wrap(cmd: Command):
     """Wrap a registry function as a Typer callback with --format, rendering, and error handling."""
     # Reuse the command signature and add --format to it.
@@ -74,7 +65,7 @@ def _wrap(cmd: Command):
 
     @functools.wraps(cmd.func)
     def wrapper(**kwargs):
-        fmt = effective_format(Format(kwargs.pop("format")))
+        fmt = Format(kwargs.pop("format"))
         try:
             result = cmd.func(**kwargs)
         except PartialResultError as e:
@@ -98,7 +89,7 @@ def _wrap(cmd: Command):
         inspect.Parameter(
             "format",
             kind=inspect.Parameter.KEYWORD_ONLY,
-            default=Format.TABLE.value,
+            default=Format.JSON.value,
             annotation=str,
         )
     ]
@@ -143,7 +134,7 @@ def version_cmd():
 
 
 @app.command(name="list-commands")
-def list_commands(format: str = Format.TABLE.value):
+def list_commands(format: str = Format.JSON.value):
     """List every registered command. Meant for debugging."""
     discover()
     rows = [

@@ -11,7 +11,7 @@ from typing import Annotated
 import typer
 
 from gf.core.errors import GoofishError
-from gf.core.output import Format, effective_format, render
+from gf.core.output import Format, render
 from gf.core.remote_browser import DEFAULT_ENDPOINT, probe, resolve_endpoint
 
 app = typer.Typer(
@@ -71,13 +71,13 @@ def status(
     cdp: Annotated[
         str | None, typer.Option("--cdp", help="Override the group-level CDP address")
     ] = None,
-    fmt: Annotated[Format, _format_option()] = Format.TABLE,
+    fmt: Annotated[Format, _format_option()] = Format.JSON,
 ):
     """Print whether the remote CDP endpoint is reachable."""
     address = _address(ctx, cdp)
     render(
         probe(address),
-        fmt=effective_format(fmt),
+        fmt=fmt,
         columns=["endpoint", "ready", "browser"],
     )
 
@@ -112,7 +112,7 @@ def login(
     cdp: Annotated[
         str | None, typer.Option("--cdp", help="Override the group-level CDP address")
     ] = None,
-    fmt: Annotated[Format, _format_option()] = Format.TABLE,
+    fmt: Annotated[Format, _format_option()] = Format.JSON,
 ):
     """Log in with a QR code in the remote browser."""
     address = _address(ctx, cdp)
@@ -141,7 +141,7 @@ def login(
     typer.echo("Remote login succeeded; the account API confirmed it.", err=True)
     render(
         {"endpoint": resolve_endpoint(address), "valid": True},
-        fmt=effective_format(fmt),
+        fmt=fmt,
         columns=["endpoint", "valid"],
     )
 
@@ -156,7 +156,7 @@ def browse(
     cdp: Annotated[
         str | None, typer.Option("--cdp", help="Override the group-level CDP address")
     ] = None,
-    fmt: Annotated[Format, _format_option()] = Format.TABLE,
+    fmt: Annotated[Format, _format_option()] = Format.JSON,
 ):
     """Keep the current detail page open for manual verification in the remote browser."""
     if not item_id.isdigit():
@@ -168,6 +168,6 @@ def browse(
         raise typer.Exit(result.returncode)
     render(
         {"endpoint": resolve_endpoint(address), "item_id": item_id, "verified": True},
-        fmt=effective_format(fmt),
+        fmt=fmt,
         columns=["endpoint", "item_id", "verified"],
     )
