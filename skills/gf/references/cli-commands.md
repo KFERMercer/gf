@@ -43,6 +43,18 @@
 
 诊断限流时，用自家核心词搜一遍，对比卖家视角和买家视角的结果。
 
+`complete=true` 只说明本次抓取没有中途失败。平台结果是否看全，要看 `stopped_reason`
+和实际返回的 `total`。
+
+`stopped_reason` 的取值：
+
+- `pages_reached`：`--pages` 指定的页数抓完了，后面可能还有结果。
+- `last_page`：平台显示没有下一页。
+- `limit`：先够 `--limit` 条。
+- `no_new`：下一页没有新商品。
+
+要扩大覆盖，加大 `--pages` 和 `--limit`。
+
 ## 消息
 
 | 命令 | 用途 | 关键参数 | 备注 |
@@ -94,7 +106,7 @@ auth status → search items (自家核心词) → item view → item get
 - 命令进程之间共享同一份加锁状态，文件损坏时拒绝写入。
 - 本机预算不等于平台额度。平台风控会触发账号熔断，`auth reset-guard` 只改本机状态。
 - 发布失败会保留图片、类目、地址和提交状态。遇到 `submission_unknown` 先回读，不要自动重发。
-- 搜索返回 `complete=false` 表示没抓完，CLI 以非零码退出。
+- 搜索抓取中断时 `complete=false`，已抓到的结果仍保留，CLI 以非零码退出。
 - 搜索的品牌和成色未知时是 null。看 `labels` 里的原始标签，不要按顺序猜属性。
 
 ## 错误类型映射
