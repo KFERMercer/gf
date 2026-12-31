@@ -24,8 +24,10 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-from typing import Any
+from typing import Annotated, Any
 from urllib.parse import parse_qs, urlsplit
+
+import typer
 
 from gf.core import Strategy, command
 from gf.core.browser import auto_scroll, goofish_page
@@ -580,16 +582,32 @@ async def _run(query: str, limit: int, pages: int) -> dict[str, Any]:
     namespace="search",
     name="items",
     description=(
-        "Search Goofish items in the browser and fetch multiple pages with --pages"
+        "Search Goofish items in the browser. --limit sets the maximum total items, "
+        "and --pages sets the maximum pages. Price and sort filters are not supported."
     ),
     strategy=Strategy.COOKIE,
     columns=["rank", "item_id", "title", "price", "condition", "brand", "location", "badge", "url"],
 )
-def search(query: str, limit: int = DEFAULT_LIMIT, pages: int = 1) -> dict[str, Any]:
+def search(
+    query: str,
+    limit: Annotated[
+        int,
+        typer.Option(help="Maximum unique items returned across all pages (1-200, default 20)"),
+    ] = DEFAULT_LIMIT,
+    pages: Annotated[
+        int,
+        typer.Option(
+            help="Maximum pages to fetch (1-50, default 1). Pagination stops at the "
+            "platform's last page or when --limit is reached."
+        ),
+    ] = 1,
+) -> dict[str, Any]:
     """Search Xianyu items in the browser and collect cards across pages.
 
-    `pages` is clamped to 1 to 50 and `limit` to 1 to 200 after deduplication. A
-    failure mid-pagination returns the partial data through `PartialResultError`.
+    `limit` is the maximum number of unique items returned across all pages.
+    `pages` is the maximum number of pages to fetch. The CLI clamps `limit` to
+    1-200 and `pages` to 1-50. A failure mid-pagination returns partial data
+    through `PartialResultError`.
     """
     q = str(query).strip()
     result = asyncio.run(_run(q, _normalize_limit(limit), _normalize_pages(pages)))

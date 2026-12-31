@@ -39,7 +39,7 @@
 | `gf category recommend <title>` | AI 识别类目，返回 catId 和 catName | 发布前必跑。类目错放会降权 |
 | `gf media upload <path>` | 上传图片到闲鱼 CDN，返回 `{url, width, height}` | `media.write` 默认 9 次/分钟。收据可复用 |
 | `gf location default` | 账号默认发布地址 | `--longitude`、`--latitude` 可覆盖 |
-| `gf search items <query>` | 搜闲鱼商品，买家视角 | `--limit` 默认 20，`--pages` 跨页。走浏览器，抗风控 |
+| `gf search items <query>` | 搜闲鱼商品，买家视角 | `--limit` 限制总条数，`--pages` 限制页数。走浏览器，抗风控；无价格和排序参数 |
 
 诊断限流时，用自家核心词搜一遍，对比卖家视角和买家视角的结果。
 
@@ -54,6 +54,20 @@
 - `no_new`：下一页没有新商品。
 
 要扩大覆盖，加大 `--pages` 和 `--limit`。
+
+`--limit` 限制跨页去重后的总条数，默认 20，上限 200。`--pages` 限制页数，默认
+1，上限 50。到平台末页或先够 `--limit` 时，抓取会提前结束。
+
+输出字段：
+
+| 字段 | 含义 |
+|---|---|
+| `total` | 已抓回并返回的条数，受 `--limit` 截断 |
+| `reported_match_count` | 平台报告的匹配数，可能为 null |
+| `pages_total` | 分页控件显示的最大页码，与结果总数无关 |
+
+搜索没有价格和排序参数。按预算筛选时，先放大 `--limit` 和 `--pages`，再在客户端
+过滤已抓回的结果。
 
 ## 消息
 
