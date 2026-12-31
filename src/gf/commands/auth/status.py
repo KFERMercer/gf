@@ -4,7 +4,9 @@
 flow and writes the refreshed cookies back.
 """
 
-from typing import Any
+from typing import Annotated, Any
+
+import typer
 
 from gf.core import Session, Strategy, command
 from gf.core.errors import AuthRequiredError
@@ -12,9 +14,21 @@ from gf.core.mtop import call
 from gf.core.refresh import refresh_cookies_via_browser
 
 _LOGIN_USER_API = "mtop.taobao.idlemessage.pc.loginuser.get"
+_REDACTED = "**REDACTED**"
+_SENSITIVE_FIELDS = ("unb", "tracknick", "nick")
 
 
-def _check(session: Session) -> dict[str, Any]:
+def _redact(result: dict[str, Any], show_sensitive: bool) -> dict[str, Any]:
+    if show_sensitive:
+        return result
+    redacted = dict(result)
+    for field in _SENSITIVE_FIELDS:
+        if redacted.get(field):
+            redacted[field] = _REDACTED
+    return redacted
+
+
+def _check(session: Session, *, show_sensitive: bool = False) -> dict[str, Any]:
     try:
         raw = call(
             session,
@@ -25,39 +39,50 @@ def _check(session: Session) -> dict[str, Any]:
             _auto_refresh=False,
         )
         user = raw.get("data", {}) or {}
-        return {
+        result = {
             "unb": session.unb,
             "tracknick": session.tracknick,
             "nick": user.get("nick", ""),
             "valid": True,
         }
     except Exception as e:
-        return {
+        result = {
             "unb": session.unb,
             "tracknick": session.tracknick,
             "nick": "",
             "valid": False,
             "error": str(e),
         }
+    return _redact(result, show_sensitive)
 
 
 @command(
     namespace="auth",
     name="status",
     description=(
-        "Check whether the login state is valid and return unb / tracknick / nick "
+        "Check whether the login state is valid and return masked unb / tracknick / nick "
         "(read-only)"
     ),
     strategy=Strategy.COOKIE,
     columns=["unb", "tracknick", "nick", "valid"],
 )
-def status() -> dict[str, Any]:
+def status(
+    *,
+    show_sensitive: Annotated[
+        bool,
+        typer.Option(
+            "--show-sensitive",
+            help="Show the original unb, tracknick, and nick values",
+        ),
+    ] = False,
+) -> dict[str, Any]:
     """Check whether the stored login state is valid.
 
     Calls `mtop.taobao.idlemessage.pc.loginuser.get` and reports the result instead
-    of raising: a failed call returns `valid=False` with the error text.
+    of raising: a failed call returns `valid=False` with the error text. Account
+    identity fields are redacted unless `show_sensitive` is set.
     """
-    return _check(Session.load())
+    return _check(Session.load(), show_sensitive=show_sensitive)
 
 
 @command(
@@ -69,12 +94,22 @@ def status() -> dict[str, Any]:
     strategy=Strategy.COOKIE,
     columns=["refreshed", "unb", "tracknick", "nick", "valid"],
 )
-def refresh() -> dict[str, Any]:
+def refresh(
+    *,
+    show_sensitive: Annotated[
+        bool,
+        typer.Option(
+            "--show-sensitive",
+            help="Show the original unb, tracknick, and nick values",
+        ),
+    ] = False,
+) -> dict[str, Any]:
     """Refresh the stored cookies through the browser, then report the login state.
 
     Unlike automatic refresh during other commands, this explicit refresh ignores
     `GOOFISH_AUTO_REFRESH_TOKEN=0`. A failed refresh raises `AuthRequiredError` and
-    keeps the existing login state.
+    keeps the existing login state. Account identity fields are redacted unless
+    `show_sensitive` is set.
     """
     session = Session.load()
     if not refresh_cookies_via_browser(session):
@@ -82,6 +117,6 @@ def refresh() -> dict[str, Any]:
             "Failed to refresh the login state. Open https://www.goofish.com in a browser "
             "and run `gf auth login` if the password-free login is unavailable."
         )
-    result = _check(session)
+    result = _check(session, show_sensitive=show_sensitive)
     result["refreshed"] = True
     return result

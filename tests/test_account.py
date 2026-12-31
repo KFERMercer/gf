@@ -33,6 +33,11 @@ LOGIN = [
     {"name": "cookie2", "value": "c2", "domain": ".goofish.com", "path": "/account"},
 ]
 
+LOGIN_WITH_TRACKNICK = [
+    *LOGIN,
+    {"name": "tracknick", "value": "nick", "domain": ".goofish.com", "path": "/"},
+]
+
 
 def on_disk(path):
     return decrypt_cookies(path.read_bytes())
@@ -182,6 +187,41 @@ def test_status_reports_an_expired_login_instead_of_crashing(account, gateway):
     assert status()["valid"] is False
 
 
+def test_status_output_masks_the_account_identity(account, gateway):
+    gateway.on("mtop.taobao.idlemessage.pc.loginuser.get", {"nick": "display"})
+
+    result = run("auth", "status")
+
+    assert result.exit_code == 0, result.output
+    body = json.loads(result.stdout)
+    assert body["valid"] is True
+    for field in ("unb", "tracknick", "nick"):
+        assert body[field] == "**REDACTED**"
+
+
+def test_status_keeps_empty_identity_fields_empty(home, gateway):
+    write_cookies_json(home / "cookies.json", {"unb": "u1", "_m_h5_tk": "tk_1"})
+    gateway.on("mtop.taobao.idlemessage.pc.loginuser.get", {})
+
+    result = run("auth", "status")
+
+    assert result.exit_code == 0, result.output
+    body = json.loads(result.stdout)
+    assert body["unb"] == "**REDACTED**"
+    assert body["tracknick"] == ""
+    assert body["nick"] == ""
+
+
+def test_status_show_sensitive_prints_the_original_identity(account, gateway):
+    gateway.on("mtop.taobao.idlemessage.pc.loginuser.get", {"nick": "display"})
+
+    result = run("auth", "status", "--show-sensitive")
+
+    assert result.exit_code == 0, result.output
+    body = json.loads(result.stdout)
+    assert (body["unb"], body["tracknick"], body["nick"]) == ("u1", "nick", "display")
+
+
 def test_status_is_read_only_when_the_login_expired(account, home, gateway, browser_login):
     visits = []
     browser_login(lambda: visits.append(1) or FRESH)
@@ -194,6 +234,41 @@ def test_status_is_read_only_when_the_login_expired(account, home, gateway, brow
     assert json.loads(result.stdout)["valid"] is False
     assert visits == []
     assert (home / "cookies.json").read_bytes() == before
+
+
+def test_status_refresh_output_masks_the_account_identity(home, gateway, monkeypatch):
+    write_cookies_json(home / "cookies.json", LOGIN_WITH_TRACKNICK)
+
+    async def visit(_inject):
+        return FRESH
+
+    monkeypatch.setattr(refresh, "_refresh_async", visit)
+    gateway.on("mtop.taobao.idlemessage.pc.loginuser.get", {"nick": "display"})
+
+    result = run("auth", "status", "refresh")
+
+    assert result.exit_code == 0, result.output
+    body = json.loads(result.stdout)
+    assert body["valid"] is True
+    assert body["refreshed"] is True
+    for field in ("unb", "tracknick", "nick"):
+        assert body[field] == "**REDACTED**"
+
+
+def test_status_refresh_show_sensitive_prints_the_original_identity(home, gateway, monkeypatch):
+    write_cookies_json(home / "cookies.json", LOGIN_WITH_TRACKNICK)
+
+    async def visit(_inject):
+        return FRESH
+
+    monkeypatch.setattr(refresh, "_refresh_async", visit)
+    gateway.on("mtop.taobao.idlemessage.pc.loginuser.get", {"nick": "display"})
+
+    result = run("auth", "status", "refresh", "--show-sensitive")
+
+    assert result.exit_code == 0, result.output
+    body = json.loads(result.stdout)
+    assert (body["unb"], body["tracknick"], body["nick"]) == ("u1", "nick", "display")
 
 
 def test_status_refresh_refreshes_the_login_even_when_auto_refresh_is_disabled(

@@ -4,8 +4,8 @@
 
 - 磁盘：系统配置目录。Linux 是 `~/.config/gf/`，macOS 是 `~/Library/Application Support/gf/`，Windows 是 `%LOCALAPPDATA%\gf\`。可用 `GOOFISH_COOKIES_PATH` 覆盖。
 - 内存：`Session.http.cookies`（requests 的 CookieJar）。
-- `gf auth status` 只读，返回 `{unb, tracknick, nick, valid}`，失效时另有 `error`。
-- `gf auth status refresh` 打开浏览器刷新 cookie 并回写，成功后返回同样的字段。
+- `gf auth status` 只读，返回 `{unb, tracknick, nick, valid}`，失效时另有 `error`；非空身份字段默认用 `**REDACTED**` 脱敏，当用户明确要求时可用 `--show-sensitive` 显示原值。
+- `gf auth status refresh` 打开浏览器刷新 cookie 并回写，成功后返回同样的字段，同样支持 `--show-sensitive`。
 
 ## 关键 cookie 字段
 
