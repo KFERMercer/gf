@@ -1,6 +1,6 @@
-"""Drive a shared remote browser one task at a time over CDP.
+"""Drive the user's external browser one task at a time over CDP.
 
-The remote browser is started elsewhere. Attaching keeps the same page and the session
+The external browser runs outside gf. Attaching keeps the same page and the session
 that survived manual verification.
 """
 
@@ -31,8 +31,8 @@ from .session import (
 )
 
 ROOT = paths.config_dir()
-STATE_PATH = ROOT / "remote-session.enc"
-LOCK_PATH = paths.state_dir() / "remote-browser.lock"
+STATE_PATH = ROOT / "external-session.enc"
+LOCK_PATH = paths.state_dir() / "external-browser.lock"
 
 DEFAULT_ENDPOINT = "127.0.0.1:9222"
 
@@ -42,7 +42,7 @@ def resolve_endpoint(raw: str | None = None) -> str:
     value = (raw or "").strip()
     if not value:
         mode = os.environ.get("GOOFISH_BROWSER", "").strip()
-        if mode.lower().startswith("remote:"):
+        if mode.lower().startswith("external:"):
             value = mode.split(":", 1)[1].strip()
     if not value:
         value = DEFAULT_ENDPOINT
@@ -52,7 +52,7 @@ def resolve_endpoint(raw: str | None = None) -> str:
         port = parsed.port
     except ValueError as exc:
         raise BrowserBackendError(
-            f"Invalid remote CDP address: {value!r}; expected host:port"
+            f"Invalid CDP address: {value!r}; expected host:port"
         ) from exc
     if (
         parsed.scheme not in {"http", "https"}
@@ -63,8 +63,8 @@ def resolve_endpoint(raw: str | None = None) -> str:
         or parsed.fragment
     ):
         raise BrowserBackendError(
-            f"Invalid remote CDP address: {value!r}; expected host:port",
-            hint="For example, GOOFISH_BROWSER=remote:127.0.0.1:9222.",
+            f"Invalid CDP address: {value!r}; expected host:port",
+            hint="For example, GOOFISH_BROWSER=external:127.0.0.1:9222.",
         )
     host = f"[{parsed.hostname}]" if ":" in parsed.hostname else parsed.hostname
     return f"{parsed.scheme}://{host}:{port}"
@@ -96,7 +96,7 @@ def _read_state() -> dict | None:
         return state
     except (OSError, ValueError, TypeError) as exc:
         raise GoofishError(
-            "Remote session snapshot cannot be read; the original file is kept. "
+            "External session snapshot cannot be read; the original file is kept. "
             "Check it before continuing"
         ) from exc
 
@@ -108,8 +108,8 @@ def _generation(endpoint: str | None = None) -> str:
         return hashlib.sha256(value.encode()).hexdigest()
     except (OSError, ValueError, KeyError) as exc:
         raise GoofishError(
-            f"Remote browser is not ready; check the CDP address {endpoint}. "
-            "No local browser will be started"
+            f"External browser is not reachable; check the CDP address {endpoint}. "
+            "gf does not start a local browser"
         ) from exc
 
 
@@ -139,8 +139,8 @@ def probe(endpoint: str | None = None) -> dict:
 
 
 @asynccontextmanager
-async def remote_page(*, endpoint: str | None = None, cookies=None, persist_session: bool = True):
-    """Yield the remote browser page for one task, then save the session back.
+async def external_page(*, endpoint: str | None = None, cookies=None, persist_session: bool = True):
+    """Yield the external browser page for one task, then save the session back.
 
     The lock allows one task at a time to use the browser. The saved session only comes
     back when it still matches the browser generation that wrote it, which keeps an old
@@ -164,7 +164,7 @@ async def remote_page(*, endpoint: str | None = None, cookies=None, persist_sess
         lock.acquire()
     except Timeout as exc:
         raise GoofishError(
-            "The remote browser is handling another task or waiting for manual "
+            "The external browser is handling another task or waiting for manual "
             "verification; finish it and retry"
         ) from exc
     try:
@@ -175,15 +175,15 @@ async def remote_page(*, endpoint: str | None = None, cookies=None, persist_sess
                 browser = await playwright.chromium.connect_over_cdp(endpoint)
             except Exception as exc:
                 raise GoofishError(
-                    "Cannot connect to the remote browser; no fallback to a local browser"
+                    "Cannot connect to the external browser; no fallback to a local browser"
                 ) from exc
             context = browser.contexts[0]
             current_cookies = await context.cookies()
             current = _records_to_flat(current_cookies)
             if expected_user and current.get("unb") not in (None, expected_user):
                 raise AuthRequiredError(
-                    "The remote browser account differs from the CLI login state; "
-                    "log in again in the remote browser"
+                    "The external browser account differs from the CLI login state; "
+                    "log in again in the external browser"
                 )
             if state and state.get("generation") != generation:
                 saved = _records_to_flat(state["cookies"])
@@ -216,12 +216,12 @@ async def remote_page(*, endpoint: str | None = None, cookies=None, persist_sess
                 except Exception as exc:
                     if failed:
                         logger.warning(
-                            "Failed to save the remote session; the original login state "
-                            "was kept. Check the remote browser"
+                            "Failed to save the external session; the original login state "
+                            "was kept. Check the external browser"
                         )
                     else:
                         raise GoofishError(
-                            "Failed to save the remote session; keep the remote browser page "
+                            "Failed to save the external session; keep the external browser page "
                             "open and check the state directory"
                         ) from exc
 

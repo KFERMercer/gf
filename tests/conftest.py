@@ -26,7 +26,7 @@ import requests
 from websockets.sync.server import serve
 
 from gf.commands.auth import login as login_command
-from gf.core import browser, guard, limiter, remote_browser, session, token, ws
+from gf.core import browser, external_browser, guard, limiter, session, token, ws
 
 COOKIES = {"unb": "u1", "_m_h5_tk": "tk_1", "cookie2": "c2", "tracknick": "nick"}
 
@@ -49,12 +49,12 @@ def home(tmp_path, monkeypatch):
         (session, "DEFAULT_COOKIE_PATH", config / "cookies.json"),
         (login_command, "DEFAULT_COOKIE_PATH", config / "cookies.json"),
         (session, "DEVICE_CACHE_PATH", config / "device.json"),
-        (remote_browser, "ROOT", config),
-        (remote_browser, "STATE_PATH", config / "remote-session.enc"),
+        (external_browser, "ROOT", config),
+        (external_browser, "STATE_PATH", config / "external-session.enc"),
         (token, "TOKEN_CACHE", state / "im_token.json"),
         (limiter, "STATE_PATH", state / "limiter.json"),
         (guard, "STATE_PATH", state / "circuit.json"),
-        (remote_browser, "LOCK_PATH", state / "remote-browser.lock"),
+        (external_browser, "LOCK_PATH", state / "external-browser.lock"),
         (browser, "PROFILES_PARENT", cache / "profiles"),
     ):
         monkeypatch.setattr(module, name, path)

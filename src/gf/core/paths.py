@@ -14,7 +14,7 @@ APP = "gf"
 
 
 def config_dir() -> Path:
-    """Config directory: cookies, the device id, and the remote session snapshot."""
+    """Config directory: cookies, the device id, and the external session snapshot."""
     return Path(user_config_dir(APP, appauthor=False))
 
 

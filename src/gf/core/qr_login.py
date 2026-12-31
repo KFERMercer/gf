@@ -14,7 +14,7 @@ first paint, so no tab switch is needed.
 
 Flow:
 
-1. Managed mode opens a clean temporary profile with `goofish_page(cookies={})`. Remote
+1. Managed mode opens a clean temporary profile with `goofish_page(cookies={})`. External
    mode reuses the resident page and waits for a new cookie or a platform account
    response, so an old cookie never counts as a fresh login.
 2. `goto` the `/login` page to load the passport iframe. The home page does not open a
@@ -101,11 +101,11 @@ async def _login_via_qr_async(timeout: int) -> list[CookieRecord]:
     # Imported lazily so this module imports without Playwright installed.
     from gf.core.browser import browser_mode, goofish_page
 
-    # Managed mode opens the QR page with empty cookies. Remote mode keeps the resident
+    # Managed mode opens the QR page with empty cookies. External mode keeps the resident
     # session, where the platform may offer a one-tap entry.
-    remote = browser_mode() == "remote"
+    external = browser_mode() == "external"
     async with goofish_page(cookies={}, persist_session=False) as page:
-        initial = {c["name"]: c["value"] for c in await page.context.cookies()} if remote else {}
+        initial = {c["name"]: c["value"] for c in await page.context.cookies()} if external else {}
         authenticated = asyncio.Event()
         tasks = set()
 
@@ -128,11 +128,11 @@ async def _login_via_qr_async(timeout: int) -> list[CookieRecord]:
             tasks.add(task)
             task.add_done_callback(tasks.discard)
 
-        if remote:
+        if external:
             page.on("response", schedule)
         try:
             await page.goto(HOME_URL, wait_until="domcontentloaded")
-            if not remote:
+            if not external:
                 await page.wait_for_timeout(1500)
                 if not await _wait_for_qr(page):
                     return []
@@ -149,7 +149,7 @@ async def _login_via_qr_async(timeout: int) -> list[CookieRecord]:
                 cookies_list = await page.context.cookies()
                 flat = {c["name"]: c["value"] for c in cookies_list}
                 confirmed = (
-                    not remote
+                    not external
                     or authenticated.is_set()
                     or flat.get("cookie2") != initial.get("cookie2")
                 )
@@ -167,7 +167,7 @@ async def _login_via_qr_async(timeout: int) -> list[CookieRecord]:
                     ]
                 await asyncio.sleep(1.0)
         finally:
-            if remote:
+            if external:
                 page.remove_listener("response", schedule)
                 for task in tasks:
                     task.cancel()

@@ -1,4 +1,4 @@
-"""Wait for manual verification in the remote browser page."""
+"""Wait for manual verification in the external browser page."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from gf.core.item_page import ItemResponse
 
 
 async def verify_item(item_id: str, timeout: int) -> None:
-    """Wait in the remote browser until the platform accepts the target item.
+    """Wait in the external browser until the platform accepts the target item.
 
     Open the item page when the page does not already show it, print the prompt that asks
     the user to finish the platform verification, and watch for a successful detail
@@ -32,7 +32,7 @@ async def verify_item(item_id: str, timeout: int) -> None:
                     f"https://www.goofish.com/item?id={item_id}", wait_until="domcontentloaded"
                 )
             print(
-                "Complete platform verification in the remote browser. Refresh once by "
+                "Complete platform verification in the external browser. Refresh once by "
                 "hand when the page shows the item. The command does not solve challenges "
                 "or retry automatically.",
                 file=sys.stderr,
@@ -41,7 +41,7 @@ async def verify_item(item_id: str, timeout: int) -> None:
             await observer.wait(timeout, allow_verification=True)
             print(
                 "Received a successful detail response for the target item. "
-                "The verified state stays in the current remote browser.",
+                "The verified state stays in the current external browser.",
                 file=sys.stderr,
                 flush=True,
             )

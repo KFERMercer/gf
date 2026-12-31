@@ -23,7 +23,7 @@ from gf.cli import app
 from gf.commands.item import view as view_command
 from gf.commands.item.get import get
 from gf.commands.search import search as search_command
-from gf.core import browser, browser_cookie, remote_browser
+from gf.core import browser, browser_cookie, external_browser
 from gf.core.browser import goofish_page
 from gf.core.errors import (
     AuthRequiredError,
@@ -563,9 +563,9 @@ def test_require_browser_needs_a_display(linux):
 
 
 @pytest.mark.parametrize("ready", [True, False])
-def test_require_browser_follows_the_remote_endpoint(monkeypatch, ready):
-    monkeypatch.setenv("GOOFISH_BROWSER", "remote")
-    monkeypatch.setattr(remote_browser, "probe", lambda endpoint=None: {"ready": ready})
+def test_require_browser_follows_the_external_endpoint(monkeypatch, ready):
+    monkeypatch.setenv("GOOFISH_BROWSER", "external")
+    monkeypatch.setattr(external_browser, "probe", lambda endpoint=None: {"ready": ready})
     if ready:
         browser.require_browser()
     else:

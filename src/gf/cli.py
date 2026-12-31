@@ -14,7 +14,7 @@ from gf.core import GoofishError, iter_commands
 from gf.core.errors import PartialResultError
 from gf.core.output import Format, render
 from gf.core.registry import Command, discover
-from gf.remote.cli import app as remote_app
+from gf.external.cli import app as external_app
 
 app = typer.Typer(
     name="gf",
@@ -22,7 +22,7 @@ app = typer.Typer(
     no_args_is_help=True,
     add_completion=False,
 )
-app.add_typer(remote_app, name="remote")
+app.add_typer(external_app, name="external")
 
 
 class _ItemUpdateCommand(TyperCommand):

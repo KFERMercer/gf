@@ -1,8 +1,8 @@
 """Read an item page's own response and validate its identity.
 
-The managed and remote paths share the page response reader; data extraction does not
+The managed and external paths share the page response reader; data extraction does not
 depend on the page JavaScript context. When the platform requires verification, the
-command raises a clear error and keeps the remote page for the user to handle.
+command raises a clear error and keeps the page open for the user to handle.
 """
 
 from __future__ import annotations
@@ -72,10 +72,10 @@ async def _run(item_id: str) -> dict[str, Any]:
         async with goofish_page() as page:
             raw = await read_item_page(page, item_id)
     except GoofishError as exc:
-        # Remote mode keeps the response reader's exception type; managed mode
+        # External mode keeps the response reader's exception type; managed mode
         # keeps its existing exit codes.
         ret = (exc.raw or {}).get("ret")
-        if browser_mode() == "remote" or not ret:
+        if browser_mode() == "external" or not ret:
             raise
         message = " | ".join(ret)
         code = ret[0].partition("::")[0]

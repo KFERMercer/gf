@@ -38,7 +38,12 @@ from loguru import logger
 
 from gf.core.browser import require_browser
 from gf.core.cookie_types import CookieRecord
-from gf.core.errors import AuthRequiredError, BrowserDisplayError, BrowserNotFoundError
+from gf.core.errors import (
+    AuthRequiredError,
+    BrowserBackendError,
+    BrowserDisplayError,
+    BrowserNotFoundError,
+)
 from gf.core.session import (
     Session,
     _load_cookies_with_digest,
@@ -175,9 +180,9 @@ def refresh_cookies_via_browser(session: Session, *, persist: bool = True) -> bo
         # Fail before the page opens, so a host without a browser never reaches Goofish.
         require_browser()
         fresh_records = _run_refresh_async(inject)
-    except (BrowserDisplayError, BrowserNotFoundError) as e:
+    except (BrowserBackendError, BrowserDisplayError, BrowserNotFoundError) as e:
         # Keep exit code 77, and pass on the actionable hint about a missing browser,
-        # a missing display, or an unreachable remote endpoint.
+        # a missing display, an unreachable CDP endpoint, or an invalid mode.
         raise AuthRequiredError(
             f"Could not refresh the login state through a browser: {e}"
         ) from e

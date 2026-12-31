@@ -54,4 +54,4 @@ goto /bought 触发完整 session cookie 下发 → 合并回 session → 重试
 | `GOOFISH_CHROME_CHANNEL=chromium` | 无系统 Chrome 时改用 Playwright 自带 Chromium（默认 `chrome`；空串不传 channel；指纹更容易触发风控） |
 | `GOOFISH_CHROME_PATH=/path/to/chrome` | 指定浏览器可执行路径，优先于 `GOOFISH_CHROME_CHANNEL` |
 | `GOOFISH_NO_CHROME_BOOTSTRAP=1` | 禁止从本机 Chrome 自动抓 cookie |
-| `GOOFISH_BROWSER` | 浏览器模式：`managed`（默认）、`remote` 或 `remote:主机:端口`（默认 `127.0.0.1:9222`） |
+| `GOOFISH_BROWSER` | 浏览器模式：`managed`（默认）、`external` 或 `external:主机:端口`（默认 `127.0.0.1:9222`） |

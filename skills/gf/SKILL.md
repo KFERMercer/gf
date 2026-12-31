@@ -61,9 +61,9 @@ gf auth status
 
 需要浏览器时，按下面的顺序用第一个当前可用的。用户没指定浏览器时不用问，自己决定。
 
-1. 默认 CDP 连接，缺省地址为 `127.0.0.1:9222`。先跑 `gf remote status`：`ready` 为 `true`
-   就用 `gf remote run <命令>`，否则走第 2 项。地址变了就加 `--cdp 主机:端口`，或设
-   `GOOFISH_BROWSER=remote:主机:端口`。
+1. 默认 CDP 连接，缺省地址为 `127.0.0.1:9222`。先跑 `gf external status`：`ready` 为 `true`
+   就用 `gf external run <命令>`，否则走第 2 项。地址变了就加 `--cdp 主机:端口`，或设
+   `GOOFISH_BROWSER=external:主机:端口`。
 2. 系统 Chrome。这是默认值，直接跑命令，不用设变量。
 3. Playwright 自带的 Chromium。设 `GOOFISH_CHROME_CHANNEL=chromium`。
    没下载过先跑 `playwright install chromium`。

@@ -20,10 +20,10 @@ from gf.core.mtop import call
 def get(item_id: str, compact: bool = False) -> dict[str, Any]:
     """Read one item's detail and normalize it.
 
-    Uses the item page response in remote browser mode and
+    Uses the item page response in external mode and
     `mtop.taobao.idle.pc.detail` v1.0 otherwise. `compact` drops the `raw` key.
     """
-    if browser_mode() == "remote":
+    if browser_mode() == "external":
         if not str(item_id).isdigit():
             from gf.core.errors import GoofishError
 

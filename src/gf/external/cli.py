@@ -1,4 +1,4 @@
-"""Run gf commands against a remote CDP browser."""
+"""Run gf commands against an external browser over CDP."""
 
 from __future__ import annotations
 
@@ -11,11 +11,11 @@ from typing import Annotated
 import typer
 
 from gf.core.errors import GoofishError
+from gf.core.external_browser import DEFAULT_ENDPOINT, probe, resolve_endpoint
 from gf.core.output import Format, render
-from gf.core.remote_browser import DEFAULT_ENDPOINT, probe, resolve_endpoint
 
 app = typer.Typer(
-    help="Remote CDP browser: reuse the pages and login state of a running browser.",
+    help="External browser over CDP: reuse its pages and login state.",
     no_args_is_help=True,
 )
 
@@ -35,7 +35,7 @@ def _address(ctx: typer.Context, cdp: str | None) -> str:
 
 
 def _env(address: str) -> dict[str, str]:
-    return {**os.environ, "GOOFISH_BROWSER": f"remote:{address}"}
+    return {**os.environ, "GOOFISH_BROWSER": f"external:{address}"}
 
 
 def _spawn(address: str, args: list[str], *, module: str = "gf.cli", **kwargs):
@@ -57,11 +57,11 @@ def main(
     cdp: Annotated[
         str,
         typer.Option(
-            "--cdp", help="Remote CDP address in host:port form (default 127.0.0.1:9222)"
+            "--cdp", help="CDP address in host:port form (default 127.0.0.1:9222)"
         ),
     ] = DEFAULT_ENDPOINT,
 ):
-    """Select the CDP address used by every remote subcommand."""
+    """Select the CDP address used by every subcommand."""
     ctx.obj = cdp
 
 
@@ -73,7 +73,7 @@ def status(
     ] = None,
     fmt: Annotated[Format, _format_option()] = Format.JSON,
 ):
-    """Print whether the remote CDP endpoint is reachable."""
+    """Print whether the CDP endpoint is reachable."""
     address = _address(ctx, cdp)
     render(
         probe(address),
@@ -95,9 +95,9 @@ def run(
         str | None, typer.Option("--cdp", help="Override the group-level CDP address")
     ] = None,
 ):
-    """Run a normal gf command with the remote browser."""
-    if not ctx.args or ctx.args[0] == "remote":
-        _fail("Provide a normal business command, for example gf remote run auth status.", 2)
+    """Run a normal gf command with the external browser."""
+    if not ctx.args or ctx.args[0] == "external":
+        _fail("Provide a normal business command, for example gf external run auth status.", 2)
     address = _address(ctx, cdp)
     result = _spawn(address, list(ctx.args))
     raise typer.Exit(result.returncode)
@@ -114,9 +114,11 @@ def login(
     ] = None,
     fmt: Annotated[Format, _format_option()] = Format.JSON,
 ):
-    """Log in with a QR code in the remote browser."""
+    """Log in with a QR code in the external browser."""
     address = _address(ctx, cdp)
-    typer.echo("Scan the QR code with the Goofish app in the remote browser and confirm.", err=True)
+    typer.echo(
+        "Scan the QR code with the Goofish app in the external browser and confirm.", err=True
+    )
     result = _spawn(
         address,
         ["auth", "login", "--qr", "--qr-timeout", str(timeout), "--format", "json"],
@@ -124,7 +126,7 @@ def login(
         capture_output=True,
     )
     if result.returncode:
-        _fail("Remote QR login did not finish. Re-run gf remote login.", result.returncode)
+        _fail("External QR login did not finish. Re-run gf external login.", result.returncode)
     checked = _spawn(
         address, ["auth", "status", "--format", "json"], text=True, capture_output=True
     )
@@ -135,10 +137,10 @@ def login(
     if not valid:
         _fail(
             "QR login data was saved, but the account API has not confirmed it. "
-            "Check the login in the remote browser.",
+            "Check the login in the external browser.",
             77,
         )
-    typer.echo("Remote login succeeded; the account API confirmed it.", err=True)
+    typer.echo("External login succeeded; the account API confirmed it.", err=True)
     render(
         {"endpoint": resolve_endpoint(address), "valid": True},
         fmt=fmt,
@@ -158,12 +160,12 @@ def browse(
     ] = None,
     fmt: Annotated[Format, _format_option()] = Format.JSON,
 ):
-    """Keep the current detail page open for manual verification in the remote browser."""
+    """Keep the current detail page open for manual verification in the external browser."""
     if not item_id.isdigit():
         _fail("Item ID must be a number.", 2)
     address = _address(ctx, cdp)
-    typer.echo("Complete platform verification in the remote browser.", err=True)
-    result = _spawn(address, [item_id, "--timeout", str(timeout)], module="gf.remote.interactive")
+    typer.echo("Complete platform verification in the external browser.", err=True)
+    result = _spawn(address, [item_id, "--timeout", str(timeout)], module="gf.external.interactive")
     if result.returncode:
         raise typer.Exit(result.returncode)
     render(

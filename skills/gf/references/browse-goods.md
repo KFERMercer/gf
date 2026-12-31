@@ -107,9 +107,9 @@ gf item view <item_id>
 
 `item view` 的卖家昵称叫 `seller_name`，`item get` 叫 `seller_nick`。
 
-`gf item get <item_id>` 默认走 HTTP 直连，`GOOFISH_BROWSER=remote` 时改读页面响应。它的字段少一些，没有收藏数、回复率和图片列表，格式也不同：价格不带 `¥`，`want_count` 和 `browse_count` 是数字，缺失值用 `null` 而不是空字符串。对比多件商品时用同一个命令，不要混用格式。
+`gf item get <item_id>` 默认走 HTTP 直连，`GOOFISH_BROWSER=external` 时改读页面响应。它的字段少一些，没有收藏数、回复率和图片列表，格式也不同：价格不带 `¥`，`want_count` 和 `browse_count` 是数字，缺失值用 `null` 而不是空字符串。对比多件商品时用同一个命令，不要混用格式。
 
-远程模式下，平台要求人工验证时 `item view` 以风控退出码 `76` 结束，页面会保留。跑 `gf remote browse --item-id <item_id>` 等你完成验证，再重新查询。不要连续重试。
+`external` 模式下，平台要求人工验证时 `item view` 以风控退出码 `76` 结束，页面会保留。跑 `gf external browse --item-id <item_id>` 等你完成验证，再重新查询。不要连续重试。
 
 ### 汇总
 
@@ -146,7 +146,7 @@ file /tmp/gf-goods/<item_id>.jpg
 
 ## 限制
 
-- 搜索和 `item view` 走浏览器。远程浏览器用 `gf remote run search items "<关键词>"` 或 `gf remote run item view <item_id>`。
+- 搜索和 `item view` 走浏览器。外部浏览器用 `gf external run search items "<关键词>"` 或 `gf external run item view <item_id>`。
 - 搜索没有来源筛选，也看不到销量。
 - 每页约 4～5 秒。
 - 比价结论只基于已抓到的结果，不是全量。跟用户说明关键词和页数。

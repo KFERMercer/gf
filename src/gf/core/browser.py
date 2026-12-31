@@ -1,7 +1,7 @@
-"""Run Goofish pages in a managed Chrome context or a remote CDP browser.
+"""Run Goofish pages in a managed Chrome context or an external browser over CDP.
 
-Managed mode launches a local Chrome that gf owns. Remote mode connects to a browser
-started elsewhere and keeps the same page and the session that survived manual
+Managed mode launches a local Chrome that gf owns. External mode connects to an
+external browser and keeps the same page and the session that survived manual
 verification. The notes below describe the managed mode.
 
 1. Prefer the system Chrome (`channel="chrome"`). The Chromium bundled with Playwright
@@ -76,18 +76,18 @@ _BROWSER_ALIASES = {
 
 
 def browser_mode() -> str:
-    """Return `managed` or `remote` according to `GOOFISH_BROWSER`."""
+    """Return `managed` or `external` according to `GOOFISH_BROWSER`."""
     raw = os.environ.get("GOOFISH_BROWSER", "").strip().lower()
     if not raw:
         return "managed"
     if raw in _BROWSER_ALIASES:
         return _BROWSER_ALIASES[raw]
-    if raw == "remote" or raw.startswith("remote:"):
-        return "remote"
+    if raw == "external" or raw.startswith("external:"):
+        return "external"
     raise BrowserBackendError(
-        f"GOOFISH_BROWSER must be managed or remote, got {raw!r}",
-        hint="managed lets gf start the browser; remote connects to 127.0.0.1:9222 by "
-        "default and also accepts remote:host:port.",
+        f"GOOFISH_BROWSER must be managed or external, got {raw!r}",
+        hint="managed lets gf start the browser; external connects to 127.0.0.1:9222 by "
+        "default and also accepts external:host:port.",
     )
 
 
@@ -95,7 +95,7 @@ _BROWSER_HELP = (
     "Optional: install Google Chrome; or set GOOFISH_CHROME_PATH=<browser executable>; "
     "or set GOOFISH_CHROME_CHANNEL=chromium to use the Chromium bundled with Playwright "
     "(run `playwright install chromium` first; its fingerprint is easier for risk "
-    "control to flag); or set GOOFISH_BROWSER=remote to connect to a running browser."
+    "control to flag); or set GOOFISH_BROWSER=external to connect to an external browser."
 )
 
 
@@ -163,8 +163,8 @@ def _display_executable(headless: bool) -> str | None:
     return executable
 
 
-_REMOTE_HELP = (
-    "Start the remote browser, or point GOOFISH_BROWSER=remote:<host:port> at its CDP address."
+_EXTERNAL_HELP = (
+    "Start the external browser, or point GOOFISH_BROWSER=external:<host:port> at its CDP address."
 )
 
 
@@ -173,15 +173,15 @@ def require_browser(headless: bool | None = None) -> None:
 
     Call it before opening a page, so a host without a usable browser fails before
     a request reaches Goofish. Managed mode validates the executable and the
-    display. Remote mode requires the CDP endpoint to answer.
+    display. External mode requires the CDP endpoint to answer.
     """
-    if browser_mode() == "remote":
-        from .remote_browser import probe, resolve_endpoint
+    if browser_mode() == "external":
+        from .external_browser import probe, resolve_endpoint
 
         endpoint = resolve_endpoint()
         if not probe(endpoint)["ready"]:
             raise BrowserNotFoundError(
-                f"Remote browser does not answer at {endpoint}", hint=_REMOTE_HELP
+                f"External browser does not answer at {endpoint}", hint=_EXTERNAL_HELP
             )
         return
 
@@ -305,10 +305,10 @@ async def goofish_page(
     cookies: dict | list | None = None,
     persist_session: bool = True,
 ) -> AsyncIterator[Any]:
-    """Yield a `Page`: a managed local Chrome, or a remote browser over CDP.
+    """Yield a `Page`: a managed local Chrome, or an external browser over CDP.
 
-    Managed mode uses the system Chrome on its own profile. Remote mode connects to a
-    browser started elsewhere and uses its page serially.
+    Managed mode uses the system Chrome on its own profile. External mode connects to an
+    external browser and uses its page serially.
 
     `cookies` is optional. Pass a flat dict or a records list with domains to use it
     directly. Without it, the three-step fallback of `Session.load()` runs. Callers that
@@ -321,10 +321,10 @@ async def goofish_page(
             await page.goto("https://www.goofish.com/search?q=foo")
             ...
     """
-    if browser_mode() == "remote":
-        from .remote_browser import remote_page
+    if browser_mode() == "external":
+        from .external_browser import external_page
 
-        async with remote_page(cookies=cookies, persist_session=persist_session) as page:
+        async with external_page(cookies=cookies, persist_session=persist_session) as page:
             yield page
         return
 

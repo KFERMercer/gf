@@ -20,7 +20,7 @@ gf/
 ├── src/gf/
 │   ├── cli.py        Typer 入口，扫 registry 生成子命令树
 │   ├── core/         签名、会话、mtop、浏览器、WebSocket、限流熔断、输出渲染
-│   ├── remote/       远程 CDP 命令组，不注册进 registry
+│   ├── external/     外部浏览器命令组，不注册进 registry
 │   └── commands/     每个命令一个文件，路径为 <namespace>/<action>.py
 ├── tests/            测试；边界替身集中在 conftest.py
 ├── scripts/          检查、发布、敏感标识扫描

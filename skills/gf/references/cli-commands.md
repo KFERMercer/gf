@@ -20,7 +20,7 @@
 | 命令 | 用途 | 关键参数 | 风险 |
 |---|---|---|---|
 | `gf item list` | 当前账号的在售商品 | `--limit`，默认 50 | 无 |
-| `gf item get <item_id>` | 商品详情。默认走 HTTP 直连。设 `GOOFISH_BROWSER=remote` 时改读页面响应。登录态过期时，会自动打开浏览器刷新 cookie | 无 | 无 |
+| `gf item get <item_id>` | 商品详情。默认走 HTTP 直连。设 `GOOFISH_BROWSER=external` 时改读页面响应。登录态过期时，会自动打开浏览器刷新 cookie | 无 | 无 |
 | `gf item view <item_id>` | 商品详情。读浏览器页面响应，能看到收藏数、图片列表和卖家回复数据等 | 无 | 无。需要打开浏览器 |
 | `gf item publish <title> <desc> [images...] <price>` | 发布商品，自动识别类目并取默认地址 | `--images-json`、`--category-json`、`--location-json`、`--attr`、`--delivery`、`--original-price`、`--post-price`、`--can-self-pickup`、`--dry-run` | 写。`item.write` 默认 1 次/分钟 |
 | `gf item update <item_id>` | 改价格、标题、描述、图片、属性 | `--price`、`--title`、`--desc`、`--desc-file`、`--images`、`--attr`、`--clear-attrs`、`--attributes-json`、`--dry-run` | 写。先 `--dry-run` 看差异 |
@@ -83,22 +83,22 @@
 `message send` 发文本时必填 `--text`。发图片用 `--kind image`，
 同时给 `--image-url`、`--image-width`、`--image-height`。
 
-## 远程 CDP
+## CDP
 
-`gf remote` 把浏览器命令接到已启动的 CDP 浏览器。
+`gf external` 把浏览器命令接到外部浏览器。
 地址默认是 `127.0.0.1:9222`，可以用 `--cdp 主机:端口` 改。
-也可以设 `GOOFISH_BROWSER=remote:主机:端口`。
+也可以设 `GOOFISH_BROWSER=external:主机:端口`。
 
 | 命令 | 用途 |
 |---|---|
-| `gf remote status` | 检查 CDP 地址是否可达 |
-| `gf remote run <命令>` | 用远程浏览器执行普通 gf 命令，例如 `gf remote run search items 键盘` |
-| `gf remote login` | 在远程浏览器里扫码登录，`--timeout` 改等待秒数 |
-| `gf remote browse --item-id <商品 ID>` | 保留详情页，等你完成平台验证，`--timeout` 改等待秒数 |
+| `gf external status` | 检查 CDP 地址是否可达 |
+| `gf external run <命令>` | 用外部浏览器执行普通 gf 命令，例如 `gf external run search items 键盘` |
+| `gf external login` | 在外部浏览器里扫码登录，`--timeout` 改等待秒数 |
+| `gf external browse --item-id <商品 ID>` | 保留详情页，等你完成平台验证，`--timeout` 改等待秒数 |
 
-`gf remote` 和它的子命令都接受 `--cdp`。
+`gf external` 和它的子命令都接受 `--cdp`。
 
-`status`、`login`、`browse` 都接受 `--format json|yaml|table|md|csv`，不指定时默认输出 JSON。`remote run` 的 `--format` 原样传给内部命令。
+`status`、`login`、`browse` 都接受 `--format json|yaml|table|md|csv`，不指定时默认输出 JSON。`external run` 的 `--format` 原样传给内部命令。
 
 ## 调用模式速记
 
