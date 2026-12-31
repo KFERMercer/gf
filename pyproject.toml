@@ -9,7 +9,10 @@ description = "闲鱼 CLI — 为闲鱼自动化运营提供结构化命令。"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.11"
-authors = [{ name = "fancy", email = "saral96@mail.com" }]
+authors = [
+  { name = "fancy", email = "saral96@mail.com" },
+  { name = "KFERMercer", email = "KFER.Mercer@gmail.com" },
+]
 keywords = ["xianyu", "goofish", "cli", "automation"]
 classifiers = [
   "Development Status :: 3 - Alpha",
