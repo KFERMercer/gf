@@ -2,6 +2,8 @@
 
 命令清单来自 `gf list-commands`，共 19 条。默认输出 JSON。
 
+每条命令都支持 `--help`，输出用法、全部参数和默认值，例如 `gf message send --help`。
+
 ## 账号与环境
 
 | 命令 | 用途 | 副作用 |

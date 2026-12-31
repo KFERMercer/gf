@@ -31,6 +31,9 @@ gf auth status
 
 `--format` 可选 `json`（默认）、`yaml`、`table`、`md`、`csv`。
 
+每个子命令都支持 `--help`，输出用法、全部参数和默认值。
+参数名拿不准时先跑一遍，例如 `gf item publish --help`，不要靠猜。
+
 命令清单、参数、调用模式和错误码见 `references/cli-commands.md`。
 
 ## 硬规则
@@ -69,7 +72,7 @@ gf auth status
 
 | 文件 | 内容 |
 |---|---|
-| `references/cli-commands.md` | 18 条命令的语法、参数、调用模式和错误码 |
+| `references/cli-commands.md` | 19 条命令的语法、参数、调用模式和错误码 |
 | `references/accounts.md` | 登录态、cookie 字段、环境变量 |
 | `references/concepts.md` | 闲气值、流量池、擦亮、限流、违规类型 |
 | `references/browse-goods.md` | 买家视角搜索、比价和商品详情 |
