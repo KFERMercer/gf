@@ -4,7 +4,8 @@
 
 - 磁盘：系统配置目录。Linux 是 `~/.config/gf/`，macOS 是 `~/Library/Application Support/gf/`，Windows 是 `%LOCALAPPDATA%\gf\`。可用 `GOOFISH_COOKIES_PATH` 覆盖。
 - 内存：`Session.http.cookies`（requests 的 CookieJar）。
-- `gf auth status` 返回 `{unb, tracknick, nick, valid}`，失效时另有 `error`。
+- `gf auth status` 只读，返回 `{unb, tracknick, nick, valid}`，失效时另有 `error`。
+- `gf auth status refresh` 打开浏览器刷新 cookie 并回写，成功后返回同样的字段。
 
 ## 关键 cookie 字段
 
@@ -29,6 +30,7 @@ Playwright goto 首页 → 若弹 #alibaba-login-box → 点"快速进入"免密
 goto /bought 触发完整 session cookie 下发 → 合并回 session → 重试原请求
 ```
 
+其他命令的 mtop 调用会自动刷新登录态。
 如果换电脑、清掉 cookie 或首次使用，浏览器免密记忆会失效，**自动刷新会失败**。
 此时需要用户自己执行 `gf auth login --qr` 扫码。`auth login` 由用户手动执行，Agent 不要代跑。
 

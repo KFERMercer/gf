@@ -91,9 +91,9 @@ suggestions 可选优化。
 
 大部分检查读 references 就够。需要核实时，跑下面几条。
 
-- `gf search items <关键词> --format json`：看买家视角能否搜到自家商品，用来诊断限流
-- `gf item get <item_id> --format json`：拉自家商品的当前元数据，判断是否降价改标
-- `gf auth status --format json`：跑其他命令前确认登录态
+- `gf search items <关键词>`：看买家视角能否搜到自家商品，用来诊断限流
+- `gf item get <item_id>`：拉自家商品的当前元数据，判断是否降价改标
+- `gf auth status`：跑其他命令前确认登录态
 
 **这份文件不涉及任何写操作。** `item publish`、`media upload`、`message send`
 和 `item delete` 都不在范围内。

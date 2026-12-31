@@ -20,7 +20,7 @@
 ### Step 1 · 买家视角搜索自检
 
 ```bash
-gf search items "<商品核心词>" --limit 100 --pages 3 --format json
+gf search items "<商品核心词>" --limit 100 --pages 3
 ```
 
 商品核心词从用户描述或商品标题里提取。`--limit` 是跨页返回的总条数上限，默认 20。翻页时要同时调大 `--limit`。
@@ -39,7 +39,7 @@ gf search items "<商品核心词>" --limit 100 --pages 3 --format json
 ### Step 2 · 拉自家商品详情
 
 ```bash
-gf item view <问题商品 id> --format json
+gf item view <问题商品 id>
 ```
 
 逐项对比下面这些：

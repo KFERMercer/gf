@@ -182,6 +182,65 @@ def test_status_reports_an_expired_login_instead_of_crashing(account, gateway):
     assert status()["valid"] is False
 
 
+def test_status_is_read_only_when_the_login_expired(account, home, gateway, browser_login):
+    visits = []
+    browser_login(lambda: visits.append(1) or FRESH)
+    gateway.on("mtop.taobao.idlemessage.pc.loginuser.get", "FAIL_SYS_SESSION_EXPIRED::x")
+    before = (home / "cookies.json").read_bytes()
+
+    result = run("auth", "status")
+
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["valid"] is False
+    assert visits == []
+    assert (home / "cookies.json").read_bytes() == before
+
+
+def test_status_refresh_refreshes_the_login_even_when_auto_refresh_is_disabled(
+    home, gateway, monkeypatch
+):
+    write_cookies_json(home / "cookies.json", LOGIN)
+    visits = []
+
+    async def visit(_inject):
+        visits.append(1)
+        return FRESH
+
+    monkeypatch.setattr(refresh, "_refresh_async", visit)
+    api = "mtop.taobao.idlemessage.pc.loginuser.get"
+    gateway.on(api, {"nick": "n"})
+
+    result = run("auth", "status", "refresh")
+
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["valid"] is True
+    assert visits == [1]
+    assert len(gateway.sent(api)) == 1
+    assert {(r["name"], r["value"]) for r in on_disk(home / "cookies.json")} == {
+        (r["name"], r["value"]) for r in FRESH
+    }
+
+
+def test_failed_status_refresh_keeps_the_existing_login(account, home, monkeypatch):
+    async def visit(_inject):
+        return []
+
+    monkeypatch.setattr(refresh, "_refresh_async", visit)
+    before = (home / "cookies.json").read_bytes()
+
+    result = run("auth", "status", "refresh")
+
+    assert result.exit_code == 77
+    assert (home / "cookies.json").read_bytes() == before
+
+
+def test_list_commands_exposes_the_status_refresh_subcommand():
+    result = run("list-commands")
+    assert result.exit_code == 0, result.output
+    commands = {row["command"] for row in json.loads(result.stdout)}
+    assert "gf auth status refresh" in commands
+
+
 # ---------- Automatic refresh ----------
 
 

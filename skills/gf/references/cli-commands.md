@@ -1,12 +1,13 @@
 # CLI 命令速查
 
-命令清单来自 `gf list-commands`，共 18 条。默认输出 JSON。
+命令清单来自 `gf list-commands`，共 19 条。默认输出 JSON。
 
 ## 账号与环境
 
 | 命令 | 用途 | 副作用 |
 |---|---|---|
-| `gf auth status` | 查登录态，返回 `{unb, tracknick, nick, valid}` | 通常只读。登录态过期时可能打开浏览器刷新 cookie，并回写 `cookies.json` |
+| `gf auth status` | 查登录态，返回 `{unb, tracknick, nick, valid}` | 只读。失效时返回 `valid=false` |
+| `gf auth status refresh` | 刷新登录态，成功后返回与 status 相同的字段 | 会打开浏览器刷新 cookie，并回写 `cookies.json`。不受 `GOOFISH_AUTO_REFRESH_TOKEN=0` 限制 |
 | `gf auth login [source]` | 导入登录态。`--browser auto` 自动探测本机浏览器，`--qr` 扫码，`source` 传 cookie JSON 路径 | 覆盖系统配置目录下的 `cookies.json` |
 | `gf auth reset-guard` | 解除本地熔断 | 清本地 guard 状态，不解服务端风控 |
 

@@ -1,6 +1,6 @@
 """Refresh Goofish cookies with Playwright when the token or session layer expires.
 
-`_m_h5_tk` is valid for 10 minutes. The server renews it through `Set-Cookie`
+`_m_h5_tk` is valid for 10 minutes. The server refreshes it through `Set-Cookie`
 while a browser actively visits Goofish pages, and a browser idle for a few
 minutes loses it. The CLI reads its cookie snapshot from disk with
 `browser_cookie3`, so the snapshot is often stale by the time it is used.

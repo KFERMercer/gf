@@ -31,17 +31,17 @@
 ### Step 1 · 登录态自检
 
 ```bash
-gf auth status --format json
+gf auth status
 ```
 
-`valid=false` 时停下，提示用户执行 `gf auth login`。
+`gf auth status` 是只读命令。`valid=false` 时尝试执行 `gf auth status refresh` 刷新 cookie。
 
-这条命令不是纯读检查。它会调用登录态接口，必要时会自动打开浏览器刷新 cookie。详见 `references/browse.md`。
+刷新失败时提示用户重新登录并提供协助。
 
 ### Step 2 · 拉未读会话
 
 ```bash
-gf message list-chats --fetch-num 20 --format json
+gf message list-chats --fetch-num 20
 ```
 
 返回按活动时间倒序的会话列表。每项包含 `session_id`、对方昵称、最后一条消息预览和未读数。
@@ -62,7 +62,7 @@ WS 条目的 `unread=null` 表示未知，不能当作 0 处理，也不能直�
 对每个选中的 cid：
 
 ```bash
-gf message history <cid> --limit 20 --format json
+gf message history <cid> --limit 20
 ```
 
 20 条通常够判断意图。会话超过 50 条时拉 30 条。
@@ -70,7 +70,7 @@ gf message history <cid> --limit 20 --format json
 消息提到具体商品时，同时拉商品最新状态：
 
 ```bash
-gf item get <item_id> --format json
+gf item get <item_id>
 ```
 
 ### Step 4 · 意图分类
@@ -116,7 +116,7 @@ gf item get <item_id> --format json
 ### Step 7 · 发送
 
 ```bash
-gf message send <cid> <toid> --text "..." --format json
+gf message send <cid> <toid> --text "..."
 ```
 
 `toid` 是对方用户 ID，取自 `message list-chats` 返回的 `peer_user_id`。

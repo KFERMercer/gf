@@ -15,7 +15,7 @@
 ### Step 1 · 登录态自检（必做）
 
 ```bash
-gf auth status --format json
+gf auth status
 ```
 
 `valid=true` 就继续。`valid=false` 就停止，并告诉用户：“登录态失效了，请执行 `gf auth login`，扫码走 `--qr`。”
@@ -41,7 +41,7 @@ gf auth status --format json
 ### Step 3 · 类目识别
 
 ```bash
-gf category recommend "候选标题" --format json
+gf category recommend "候选标题"
 ```
 
 已有上传收据时，用 `--images-json` 传收据数组。接口返回完整的类目 DTO。
@@ -76,7 +76,7 @@ gf category recommend "候选标题" --format json
 逐张上传本地图片：
 
 ```bash
-gf media upload <本地图片路径> --format json
+gf media upload <本地图片路径>
 ```
 
 收集每张返回的 `{url, width, height}`，再检查：
@@ -110,8 +110,7 @@ gf media upload <本地图片路径> --format json
 gf item publish "标题" "描述" 300 \
   --images-json '[{"url":...,"width":...,"height":...}]' \
   --category-json '<category recommend 的完整 DTO>' \
-  --location-json '<location default 的完整 DTO>' \
-  --format json
+  --location-json '<location default 的完整 DTO>'
 ```
 
 也可以直接把本地图片路径当位置参数传，命令会自动上传。不要把 CDN URL 当成本地路径。图片已经上传过时，复用 `--images-json`，不要重复上传。

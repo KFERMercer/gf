@@ -100,6 +100,62 @@ def _wrap(cmd: Command):
     return wrapper
 
 
+def _wrap_group(cmd: Command):
+    """Wrap a command that also has subcommands: run it only without a subcommand."""
+    import functools
+    import inspect
+
+    run_command = _wrap(cmd)
+
+    @functools.wraps(run_command)
+    def callback(ctx: typer.Context, **kwargs):
+        if ctx.invoked_subcommand is not None:
+            return
+        run_command(**kwargs)
+
+    signature = inspect.signature(run_command)
+    params = [
+        inspect.Parameter(
+            "ctx", inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation=typer.Context
+        ),
+        *signature.parameters.values(),
+    ]
+    callback.__signature__ = signature.replace(parameters=params)  # type: ignore[attr-defined]
+    callback.__annotations__ = {p.name: p.annotation for p in params}
+    return callback
+
+
+class _CommandNode:
+    """One CLI path segment: a leaf command, a group, or both."""
+
+    def __init__(self) -> None:
+        self.command: Command | None = None
+        self.children: dict[str, _CommandNode] = {}
+
+
+def _add_command(parent: typer.Typer, name: str, cmd: Command) -> None:
+    cls = _ItemUpdateCommand if (cmd.namespace, cmd.name) == ("item", "update") else None
+    parent.command(name=name, help=cmd.description, cls=cls)(_wrap(cmd))
+
+
+def _add_node(parent: typer.Typer, name: str, node: _CommandNode) -> None:
+    if node.command is not None and not node.children:
+        _add_command(parent, name, node.command)
+        return
+    nested = typer.Typer(
+        name=name,
+        help=node.command.description if node.command is not None else None,
+        no_args_is_help=node.command is None,
+        invoke_without_command=node.command is not None,
+        add_completion=False,
+    )
+    if node.command is not None:
+        nested.callback()(_wrap_group(node.command))
+    for child_name, child in node.children.items():
+        _add_node(nested, child_name, child)
+    parent.add_typer(nested, name=name)
+
+
 def build_app() -> typer.Typer:
     """Discover commands and build the Typer app, grouped by namespace."""
     discover()
@@ -116,9 +172,14 @@ def build_app() -> typer.Typer:
             no_args_is_help=True,
             add_completion=False,
         )
+        root = _CommandNode()
         for cmd in cmds:
-            cls = _ItemUpdateCommand if (cmd.namespace, cmd.name) == ("item", "update") else None
-            sub.command(name=cmd.name, help=cmd.description, cls=cls)(_wrap(cmd))
+            node = root
+            for part in cmd.name.split():
+                node = node.children.setdefault(part, _CommandNode())
+            node.command = cmd
+        for name, node in root.children.items():
+            _add_node(sub, name, node)
         subs[ns] = sub
         app.add_typer(sub, name=ns)
 

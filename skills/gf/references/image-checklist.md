@@ -34,7 +34,7 @@
 
 ```
 for path in 本地图片路径:
-    result = gf media upload path --format json
+    result = gf media upload path
     uploaded.append({
         "url": result["url"],
         "width": result["width"],

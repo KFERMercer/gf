@@ -166,7 +166,7 @@ def _is_recoverable_auth_error(e: AuthRequiredError) -> bool:
     """Auth failure codes that a Playwright refresh can recover.
 
     - TOKEN_EXOIRED, TOKEN_EMPTY, and "令牌过期" fail at the h5_tk layer, which
-      opening the home page renews.
+      opening the home page refreshes.
     - SESSION_EXPIRED fails at the session layer. The "快速进入" password-free
       login recovers it.
     - ILLEGAL_ACCESS is risk control. A refresh cannot fix it, so it is not

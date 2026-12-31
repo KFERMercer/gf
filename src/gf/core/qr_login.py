@@ -4,7 +4,7 @@
 covers the case where the one-tap memory is gone, such as a new machine, a long break, or
 cleared cookies. It needs the user's phone, so it only runs when `auth login --qr` asks
 for it. Keeping it out of the automatic path preserves the contract of `refresh`: a
-silent renewal that never waits for the user. Both paths exist, and the choice between
+silent refresh that never waits for the user. Both paths exist, and the choice between
 them follows whether the browser still recognizes the user.
 
 On the passport page
