@@ -34,9 +34,7 @@
 gf auth status
 ```
 
-`gf auth status` 是只读命令。`valid=false` 时尝试执行 `gf auth status refresh` 刷新 cookie。
-
-刷新失败时提示用户重新登录并提供协助。
+`gf auth status` 是只读命令。`valid=false` 时按 `references/accounts.md` 自己恢复。
 
 ### Step 2 · 拉未读会话
 

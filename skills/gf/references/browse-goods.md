@@ -18,7 +18,7 @@
 
 先跑 `gf auth status`。字段含义、刷新和失效处理见 `references/accounts.md`。
 
-浏览不要求 `valid=true`。`valid=false` 时先跑搜索，不要直接停下。搜索以退出码 `77` 结束，或者 `errors[0].error_type` 是 `authentication_required`，也按登录态失效处理。
+浏览不要求 `valid=true`。`valid=false` 时先跑搜索，不要直接停下。搜索以退出码 `77` 结束，或者 `errors[0].error_type` 是 `authentication_required`，也按登录态失效处理，恢复步骤见 `references/accounts.md`。
 
 ### 搜索
 

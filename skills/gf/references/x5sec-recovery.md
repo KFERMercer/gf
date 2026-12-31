@@ -37,13 +37,13 @@ gf auth reset-guard → 再跑原命令 → 仍失败 → 服务端风控
 
 ### Step 2 · 如果是服务端风控
 
-**不要建议用户重新执行 `gf auth login`。** 重新导入 cookie 会覆盖当前带 x5sec 的 session。x5sec 还在时，覆盖后情况更糟。
+**不要跑 `gf auth login`。** 重新导入 cookie 会覆盖当前带 x5sec 的 session。x5sec 还在时，覆盖后情况更糟。
 
 正确做法如下，可以直接复述给用户：
 > 看起来闲鱼服务端触发了风控，解除本地熔断也没用。恢复方法：
 > 1. 打开浏览器（Chrome 或 Edge），手动登录闲鱼。
 > 2. 正常浏览 3～5 分钟，打开几个商品详情页，再翻一翻首页。这样平台才会下发 `x5sec` 和 `mtop_partitioned_detect` 两个关键 cookie。
-> 3. 回来执行 `gf auth login --browser chrome`（从浏览器导入最新 cookie）。
+> 3. 回来让 Agent 跑 `gf auth login --browser chrome`，从浏览器导入最新 cookie。
 > 4. 再试刚才的操作。
 
 ### Step 3 · 如果仍失败

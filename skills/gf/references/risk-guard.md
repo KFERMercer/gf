@@ -58,14 +58,14 @@ suggestions 可选优化。
 **不要做**
 
 - 重试，会进一步触发风控
-- 让用户重跑 `gf auth login`。覆盖 cookie 会丢掉 x5sec，情况更糟
+- 重跑 `gf auth login`。覆盖 cookie 会丢掉 x5sec，情况更糟
 - 让用户跑 `gf auth reset-guard`。它只解本地熔断，不解服务端风控
 
 **要做**
 
 1. 告诉用户服务端风控已触发。原因可能是短时高频写、多号同 IP，或者新增了风险行为
 2. 引导用户打开浏览器登录闲鱼，正常浏览 3～5 分钟，触发 `x5sec` 和 `mtop_partitioned_detect` 下发
-3. 用户执行 `gf auth login --browser chrome` 重新导入，这时会带上 x5sec
+3. 回来让 Agent 跑 `gf auth login --browser chrome` 重新导入，这时会带上 x5sec
 4. 仍然失败就建议 2～6 小时后再来
 
 详见 `references/x5sec-recovery.md`。

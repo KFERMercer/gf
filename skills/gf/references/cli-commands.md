@@ -13,7 +13,7 @@
 | `gf auth login [source]` | 导入登录态。`--browser auto` 自动探测本机浏览器，`--qr` 扫码，`source` 传 cookie JSON 路径 | 覆盖系统配置目录下的 `cookies.json` |
 | `gf auth reset-guard` | 解除本地熔断 | 清本地 guard 状态，不解服务端风控 |
 
-`auth login` 只建议用户手动执行，Agent 不要代跑。
+登录态失效的处理步骤见 `references/accounts.md`。
 
 ## 商品
 
@@ -132,7 +132,7 @@ auth status → search items (自家核心词) → item view → item get
 | 错误 | 含义 | 处理 |
 |---|---|---|
 | `FAIL_SYS_TOKEN_EXOIRED` | `_m_h5_tk` 过期，TTL 10 分钟 | 自动刷 token，Agent 不用干预 |
-| `FAIL_SYS_SESSION_EXPIRED` | `cookie2` 失效 | 自动点 passport 的“快速进入”。失败则提示用户 `gf auth login --qr` |
-| `FAIL_SYS_ILLEGAL_ACCESS` | 风控拒绝 | 不要连续重试，会加深风控。按 `references/x5sec-recovery.md` 处理：让用户从浏览器重新导入 cookie，或停手 2～6 小时 |
+| `FAIL_SYS_SESSION_EXPIRED` | `cookie2` 失效 | 自动开浏览器点 passport 的“快速进入”。仍失败按 `references/accounts.md` 恢复 |
+| `FAIL_SYS_ILLEGAL_ACCESS` | 风控拒绝 | 不要连续重试，会加深风控。按 `references/x5sec-recovery.md` 处理：让用户先登录闲鱼浏览一会儿，Agent 再从浏览器导入 cookie，或停手 2～6 小时 |
 | `RateLimitedError` | 本机写预算用尽 | 等下一分钟 |
 | `RiskControlError`（`circuit breaker`） | 本地熔断，连续触发风控 | `gf auth reset-guard`，再从浏览器重新导入 cookie |

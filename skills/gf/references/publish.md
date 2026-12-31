@@ -18,7 +18,7 @@
 gf auth status
 ```
 
-`valid=true` 就继续。`valid=false` 就停止，并告诉用户：“登录态失效了，请执行 `gf auth login`，扫码走 `--qr`。”
+`valid=true` 就继续。`valid=false` 按 `references/accounts.md` 自己恢复，用户只扫码。
 
 ### Step 2 · 信息收集
 

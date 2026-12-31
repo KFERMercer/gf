@@ -42,8 +42,7 @@ gf auth status
 2. 所有写操作都有速率限制。`item.write` 和 `message.write` 默认 1 次/分钟，
    `media.write` 9 次/分钟。不要短时间连发。
 3. 所有对外发送都先让用户确认文案，发商品和发消息都一样。不要自动提交。
-4. 登录态失效时，提示用户自己执行 `gf auth login`，扫码走 `--qr`。
-   `auth login` 会覆盖磁盘 cookie，Agent 不要代跑。
+4. 登录态失效时，自己刷新、自己登录，不要让用户去跑命令。步骤见 `references/accounts.md`。
 5. 触发 RGV587 后不要连续重试。恢复步骤见 `references/x5sec-recovery.md`。
 
 ## 合规红线
@@ -91,7 +90,8 @@ gf auth status
 `GOOFISH_CHROME_PATH points to a browser that does not exist`，直接报告用户，不要回退。
 
 登录态过期时，HTTP 命令会尝试开浏览器做免密刷新，没有浏览器就以 77 退出。
-设 `GOOFISH_AUTO_REFRESH_TOKEN=0` 可以关掉这个回退，详见 `references/accounts.md`。
+退出码 77 按 `references/accounts.md` 恢复。`GOOFISH_AUTO_REFRESH_TOKEN=0` 只关掉
+命令里的自动回退，显式刷新和登录不受影响。
 
 ## 参考文件
 
