@@ -11,6 +11,7 @@ from typing import Annotated
 import typer
 
 from gf.core.errors import GoofishError
+from gf.core.output import Format, effective_format, render
 from gf.core.remote_browser import DEFAULT_ENDPOINT, probe, resolve_endpoint
 
 app = typer.Typer(
@@ -42,6 +43,14 @@ def _spawn(address: str, args: list[str], *, module: str = "gf.cli", **kwargs):
     return subprocess.run(command, env=_env(address), check=False, **kwargs)
 
 
+def _format_option() -> typer.Option:
+    return typer.Option(
+        "--format",
+        "-f",
+        help="Output format: json/yaml/table/md/csv",
+    )
+
+
 @app.callback()
 def main(
     ctx: typer.Context,
@@ -62,10 +71,15 @@ def status(
     cdp: Annotated[
         str | None, typer.Option("--cdp", help="Override the group-level CDP address")
     ] = None,
+    fmt: Annotated[Format, _format_option()] = Format.TABLE,
 ):
     """Print whether the remote CDP endpoint is reachable."""
     address = _address(ctx, cdp)
-    typer.echo(json.dumps(probe(address), ensure_ascii=False))
+    render(
+        probe(address),
+        fmt=effective_format(fmt),
+        columns=["endpoint", "ready", "browser"],
+    )
 
 
 @app.command(
@@ -98,6 +112,7 @@ def login(
     cdp: Annotated[
         str | None, typer.Option("--cdp", help="Override the group-level CDP address")
     ] = None,
+    fmt: Annotated[Format, _format_option()] = Format.TABLE,
 ):
     """Log in with a QR code in the remote browser."""
     address = _address(ctx, cdp)
@@ -123,7 +138,12 @@ def login(
             "Check the login in the remote browser.",
             77,
         )
-    typer.echo("Remote login succeeded; the account API confirmed it.")
+    typer.echo("Remote login succeeded; the account API confirmed it.", err=True)
+    render(
+        {"endpoint": resolve_endpoint(address), "valid": True},
+        fmt=effective_format(fmt),
+        columns=["endpoint", "valid"],
+    )
 
 
 @app.command()
@@ -136,6 +156,7 @@ def browse(
     cdp: Annotated[
         str | None, typer.Option("--cdp", help="Override the group-level CDP address")
     ] = None,
+    fmt: Annotated[Format, _format_option()] = Format.TABLE,
 ):
     """Keep the current detail page open for manual verification in the remote browser."""
     if not item_id.isdigit():
@@ -143,4 +164,10 @@ def browse(
     address = _address(ctx, cdp)
     typer.echo("Complete platform verification in the remote browser.", err=True)
     result = _spawn(address, [item_id, "--timeout", str(timeout)], module="gf.remote.interactive")
-    raise typer.Exit(result.returncode)
+    if result.returncode:
+        raise typer.Exit(result.returncode)
+    render(
+        {"endpoint": resolve_endpoint(address), "item_id": item_id, "verified": True},
+        fmt=effective_format(fmt),
+        columns=["endpoint", "item_id", "verified"],
+    )

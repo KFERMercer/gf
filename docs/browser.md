@@ -39,7 +39,7 @@ gf remote run search items '机械键盘'
 
 | 命令 | 作用 |
 |---|---|
-| `gf remote status` | 检查 CDP 地址是否可达，输出 JSON |
+| `gf remote status` | 检查 CDP 地址是否可达 |
 | `gf remote run <命令>` | 用远程浏览器执行普通 gf 命令 |
 | `gf remote login` | 在远程浏览器里扫码登录，确认账号接口有效 |
 | `gf remote browse --item-id <商品 ID>` | 保留当前详情页，等你完成平台验证 |

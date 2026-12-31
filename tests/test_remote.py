@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
+import yaml
 from typer.testing import CliRunner
 
 from gf.cli import app
@@ -262,6 +263,17 @@ def test_remote_status_reports_readiness(monkeypatch, version, ready, browser):
     }
 
 
+def test_remote_status_honors_format(monkeypatch):
+    monkeypatch.setattr(remote_browser, "_version", lambda endpoint=None: {"Browser": "Chrome/146"})
+    result = runner.invoke(app, ["remote", "status", "--format", "yaml"])
+    assert result.exit_code == 0
+    assert yaml.safe_load(result.stdout) == {
+        "endpoint": "http://127.0.0.1:9222",
+        "ready": True,
+        "browser": "Chrome/146",
+    }
+
+
 @pytest.mark.parametrize(("valid", "code"), [(True, 0), (False, 77)])
 def test_remote_login_is_confirmed_by_the_platform_and_never_printed(monkeypatch, valid, code):
     replies = [
@@ -277,6 +289,37 @@ def test_remote_login_is_confirmed_by_the_platform_and_never_printed(monkeypatch
     result = runner.invoke(app, ["remote", "login"])
     assert result.exit_code == code
     assert "private" not in result.output
+
+
+def test_remote_login_reports_the_result_in_the_requested_format(monkeypatch):
+    replies = [
+        (0, '{"unb": "private-account"}'),
+        (0, json.dumps({"valid": True, "nick": "private-nick"})),
+    ]
+
+    def fake(argv, **kwargs):
+        returncode, stdout = replies.pop(0)
+        return SimpleNamespace(returncode=returncode, stdout=stdout, stderr="")
+
+    monkeypatch.setattr(remote_cli.subprocess, "run", fake)
+    result = runner.invoke(app, ["remote", "login", "--format", "json"])
+    assert result.exit_code == 0
+    assert json.loads(result.stdout) == {"endpoint": "http://127.0.0.1:9222", "valid": True}
+
+
+def test_remote_browse_reports_verification_in_the_requested_format(monkeypatch):
+    monkeypatch.setattr(
+        remote_cli.subprocess, "run", lambda argv, **kwargs: SimpleNamespace(returncode=0)
+    )
+    result = runner.invoke(
+        app, ["remote", "browse", "--item-id", "123", "--format", "json"]
+    )
+    assert result.exit_code == 0
+    assert json.loads(result.stdout) == {
+        "endpoint": "http://127.0.0.1:9222",
+        "item_id": "123",
+        "verified": True,
+    }
 
 
 async def test_remote_browse_keeps_the_page_the_user_is_on(monkeypatch):

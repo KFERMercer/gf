@@ -35,12 +35,14 @@ async def verify_item(item_id: str, timeout: int) -> None:
                 "Complete platform verification in the remote browser. Refresh once by "
                 "hand when the page shows the item. The command does not solve challenges "
                 "or retry automatically.",
+                file=sys.stderr,
                 flush=True,
             )
             await observer.wait(timeout, allow_verification=True)
             print(
                 "Received a successful detail response for the target item. "
                 "The verified state stays in the current remote browser.",
+                file=sys.stderr,
                 flush=True,
             )
         finally:
