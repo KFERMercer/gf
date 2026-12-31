@@ -1,20 +1,19 @@
 """Read an item page's own response and validate its identity.
 
-The local CLI and sandbox share the page response reader; data extraction does not
+The managed and remote paths share the page response reader; data extraction does not
 depend on the page JavaScript context. When the platform requires verification, the
-command raises a clear error and keeps the sandbox page for the user to handle.
+command raises a clear error and keeps the remote page for the user to handle.
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
-import os
 import re
 from typing import Any
 
 from gf.core import Strategy, command
-from gf.core.browser import goofish_page
+from gf.core.browser import browser_mode, goofish_page
 from gf.core.errors import AuthRequiredError, GoofishError
 from gf.core.item_data import normalize_item
 from gf.core.item_page import read_item_page
@@ -73,10 +72,10 @@ async def _run(item_id: str) -> dict[str, Any]:
         async with goofish_page() as page:
             raw = await read_item_page(page, item_id)
     except GoofishError as exc:
-        # The sandbox keeps the response reader's exception type; the local CLI
+        # Remote mode keeps the response reader's exception type; managed mode
         # keeps its existing exit codes.
         ret = (exc.raw or {}).get("ret")
-        if os.environ.get("GOOFISH_DESKTOP_SANDBOX") == "1" or not ret:
+        if browser_mode() == "remote" or not ret:
             raise
         message = " | ".join(ret)
         code = ret[0].partition("::")[0]

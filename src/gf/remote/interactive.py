@@ -1,4 +1,4 @@
-"""Hand platform verification to the user and watch the sandbox page for a real success response."""
+"""Wait for manual verification in the remote browser page."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from gf.core.item_page import ItemResponse
 
 
 async def verify_item(item_id: str, timeout: int) -> None:
-    """Wait in the sandbox browser until the platform accepts the target item.
+    """Wait in the remote browser until the platform accepts the target item.
 
     Open the item page when the page does not already show it, print the prompt that asks
     the user to finish the platform verification, and watch for a successful detail
@@ -32,11 +32,12 @@ async def verify_item(item_id: str, timeout: int) -> None:
                     f"https://www.goofish.com/item?id={item_id}", wait_until="domcontentloaded"
                 )
             print(
-                "请在沙箱内完成平台验证；若页面已显示商品，可手动刷新一次。不会自动解题或重试。",
+                "请在远程浏览器里完成平台验证；页面已显示商品时可以手动刷新一次。"
+                "不会自动解题或重试。",
                 flush=True,
             )
             await observer.wait(timeout, allow_verification=True)
-            print("已收到目标商品的成功详情响应，验证状态保留在当前沙箱浏览器。", flush=True)
+            print("已收到目标商品的成功详情响应，验证状态保留在当前远程浏览器。", flush=True)
         finally:
             await observer.close()
 

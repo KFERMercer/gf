@@ -270,7 +270,7 @@ def test_risk_rejection_is_not_retried_through_a_refresh(account, gateway, brows
     assert not visits and len(gateway.calls) == 1
 
 
-def test_sandbox_snapshot_requires_a_complete_login(home):
+def test_remote_snapshot_requires_a_complete_login(home):
     path = home / "cookies.json"
     with pytest.raises(AuthRequiredError):
         session_mod.read_cookie_snapshot(path)

@@ -55,18 +55,20 @@
 `message send` 发文本时必填 `--text`。发图片用 `--kind image`，
 同时给 `--image-url`、`--image-width`、`--image-height`。
 
-## 沙箱
+## 远程 CDP
 
-Docker 里的虚拟桌面。登录和浏览器都不占本机桌面，需要本机有可用的 Docker。
+`gf remote` 把浏览器命令接到已启动的 CDP 浏览器。
+地址默认是 `127.0.0.1:9222`，可以用 `--cdp 主机:端口` 改。
+也可以设 `GOOFISH_BROWSER=remote:主机:端口`。
 
 | 命令 | 用途 |
 |---|---|
-| `gf sandbox start` | 启动虚拟桌面，首次会构建镜像。只打印观察链接 |
-| `gf sandbox login` | 在沙箱里扫码登录，登录态不回传宿主机 |
-| `gf sandbox run <命令>` | 在沙箱里执行普通命令，例如 `sandbox run search items 机械键盘 --limit 3` |
-| `gf sandbox browse` | 保留当前详情页，由用户在虚拟桌面完成平台验证 |
-| `gf sandbox status` | 查看沙箱状态 |
-| `gf sandbox stop` | 停止虚拟桌面和浏览器，保留登录态 |
+| `gf remote status` | 检查 CDP 地址是否可达 |
+| `gf remote run <命令>` | 用远程浏览器执行普通 gf 命令，例如 `gf remote run search items 键盘` |
+| `gf remote login` | 在远程浏览器里扫码登录，`--timeout` 改等待秒数 |
+| `gf remote browse --item-id <商品 ID>` | 保留详情页，等你完成平台验证，`--timeout` 改等待秒数 |
+
+`gf remote` 和它的子命令都接受 `--cdp`。
 
 ## 调用模式速记
 

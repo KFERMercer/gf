@@ -91,3 +91,7 @@ class BrowserDisplayError(GoofishError):
 
 class BrowserNotFoundError(GoofishError):
     """No browser can be launched: system Chrome is missing or GOOFISH_CHROME_PATH is invalid."""
+
+
+class BrowserBackendError(GoofishError):
+    """The selected browser mode is unavailable, misconfigured, or invalid."""

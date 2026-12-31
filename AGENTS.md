@@ -20,8 +20,8 @@ gf/
 ├── src/gf/
 │   ├── cli.py        Typer 入口，扫 registry 生成子命令树
 │   ├── core/         签名、会话、mtop、浏览器、WebSocket、限流熔断、输出渲染
-│   ├── commands/     每个命令一个文件，路径为 <namespace>/<action>.py
-│   └── sandbox/      Docker 沙箱，独立入口，不注册进 registry
+│   ├── remote/       远程 CDP 命令组，不注册进 registry
+│   └── commands/     每个命令一个文件，路径为 <namespace>/<action>.py
 ├── tests/            测试；边界替身集中在 conftest.py
 ├── scripts/          检查、发布、敏感标识扫描
 ├── docs/             按主题组织的说明文档
@@ -54,7 +54,7 @@ gf/
 - 熔断（`core/guard.py`）：命中 `RiskControlError` 后落盘，默认冷却 10 分钟。旧状态等自然过期，不要顺手清零。
 - 响应确认：只有平台返回明确结果才算成功。失败尝试不退预算。结果未知时先回读，不要自动重发。
 
-沙箱里的写操作走同一套护栏。
+浏览器模式不影响写操作护栏。
 
 ## 错误与退出码
 
@@ -116,6 +116,5 @@ gf/
 - 环境变量统一是 `GOOFISH_*`，尽管命令已经叫 `gf`。
 - 平台域名 `goofish.com`、会话后缀 `@goofish`、`wss-goofish.dingtalk.com`。
 - 内部标识符 `goofish_page`、`extract_goofish_cookies`、`GoofishError`、`GOOFISH_DOMAINS`。
-- 沙箱容器、卷、镜像和 OCI label 仍是 `goofish-sandbox` 系列。改这些会让旧沙箱登录态失效。
 
 数据目录由 platformdirs 决定，环境变量仍是 `GOOFISH_*`。两者不要混。

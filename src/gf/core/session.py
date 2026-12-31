@@ -227,13 +227,13 @@ def read_cookie_snapshot(path: Path) -> tuple[list[CookieRecord], str]:
         with FileLock(str(path) + ".lock", timeout=5, mode=0o600):
             raw = path.read_bytes()
     except FileNotFoundError as exc:
-        raise AuthRequiredError("沙箱尚未保存登录态，请执行 gf sandbox login") from exc
+        raise AuthRequiredError("尚未保存登录态，请执行 gf auth login --qr") from exc
     except Timeout as exc:
         raise GoofishError("登录态读取锁超时，请稍后重试") from exc
     records = _decode_cookie_records(raw, path)
     flat = _records_to_flat(records)
     if not all(flat.get(key) for key in ("unb", "_m_h5_tk")):
-        raise AuthRequiredError("沙箱登录态缺少必要字段，请执行 gf sandbox login")
+        raise AuthRequiredError("登录态缺少必要字段，请重新执行 gf auth login --qr")
     return records, hashlib.sha256(raw).hexdigest()
 
 

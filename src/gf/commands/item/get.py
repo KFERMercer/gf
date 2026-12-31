@@ -1,10 +1,10 @@
 """Read item detail via mtop.taobao.idle.pc.detail v1.0 (read-only)."""
 
 import asyncio
-import os
 from typing import Any
 
 from gf.core import Session, Strategy, command
+from gf.core.browser import browser_mode
 from gf.core.item_data import normalize_item
 from gf.core.item_page import fetch_item_page
 from gf.core.mtop import call
@@ -20,10 +20,10 @@ from gf.core.mtop import call
 def get(item_id: str, compact: bool = False) -> dict[str, Any]:
     """Read one item's detail and normalize it.
 
-    Uses the item page response in the desktop sandbox and
+    Uses the item page response in remote browser mode and
     `mtop.taobao.idle.pc.detail` v1.0 otherwise. `compact` drops the `raw` key.
     """
-    if os.environ.get("GOOFISH_DESKTOP_SANDBOX") == "1":
+    if browser_mode() == "remote":
         if not str(item_id).isdigit():
             from gf.core.errors import GoofishError
 

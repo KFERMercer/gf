@@ -1,13 +1,16 @@
-"""Drive the resident sandbox browser one task at a time.
+"""Drive a shared remote browser one task at a time over CDP.
 
-Keep the verified session instead of rebuilding a window on every task.
+The remote browser is started elsewhere. Attaching keeps the same page and the session
+that survived manual verification.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 from contextlib import asynccontextmanager
+from urllib.parse import urlsplit
 from urllib.request import ProxyHandler, build_opener
 
 from filelock import FileLock, Timeout
@@ -17,7 +20,7 @@ from playwright.async_api import async_playwright
 from . import paths
 from .browser_cookie import ALLOWED_HOSTS
 from .crypto import decrypt_cookies, encrypt_cookies
-from .errors import AuthRequiredError, GoofishError
+from .errors import AuthRequiredError, BrowserBackendError, GoofishError
 from .local_state import atomic_write_bytes
 from .session import (
     _coerce_records,
@@ -27,10 +30,42 @@ from .session import (
     save_cookies_if_unchanged,
 )
 
-ENDPOINT = "http://127.0.0.1:9222"
 ROOT = paths.config_dir()
-STATE_PATH = ROOT / "desktop-session.enc"
-LOCK_PATH = paths.state_dir() / "desktop-browser.lock"
+STATE_PATH = ROOT / "remote-session.enc"
+LOCK_PATH = paths.state_dir() / "remote-browser.lock"
+
+DEFAULT_ENDPOINT = "127.0.0.1:9222"
+
+
+def resolve_endpoint(raw: str | None = None) -> str:
+    """Return the normalized CDP endpoint from the argument or `GOOFISH_BROWSER`."""
+    value = (raw or "").strip()
+    if not value:
+        mode = os.environ.get("GOOFISH_BROWSER", "").strip()
+        if mode.lower().startswith("remote:"):
+            value = mode.split(":", 1)[1].strip()
+    if not value:
+        value = DEFAULT_ENDPOINT
+    endpoint = value if "://" in value else "http://" + value
+    parsed = urlsplit(endpoint)
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise BrowserBackendError(f"远程 CDP 地址无效：{value!r}，应为 主机:端口") from exc
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+        or port is None
+        or parsed.path not in {"", "/"}
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise BrowserBackendError(
+            f"远程 CDP 地址无效：{value!r}，应为 主机:端口",
+            hint="例如 GOOFISH_BROWSER=remote:127.0.0.1:9222。",
+        )
+    host = f"[{parsed.hostname}]" if ":" in parsed.hostname else parsed.hostname
+    return f"{parsed.scheme}://{host}:{port}"
 
 
 def _allowed(cookie: dict) -> bool:
@@ -58,22 +93,48 @@ def _read_state() -> dict | None:
                 raise ValueError("invalid cookie record")
         return state
     except (OSError, ValueError, TypeError) as exc:
-        raise GoofishError("沙箱会话快照不可读取；原文件保留，请检查后再继续") from exc
+        raise GoofishError("远程会话快照不可读取；原文件保留，请检查后再继续") from exc
 
 
-def _generation() -> str:
+def _generation(endpoint: str | None = None) -> str:
+    endpoint = resolve_endpoint(endpoint)
     try:
-        opener = build_opener(ProxyHandler({}))
-        with opener.open(ENDPOINT + "/json/version", timeout=3) as response:
-            value = json.load(response)["webSocketDebuggerUrl"]
+        value = _version(endpoint)["webSocketDebuggerUrl"]
         return hashlib.sha256(value.encode()).hexdigest()
     except (OSError, ValueError, KeyError) as exc:
-        raise GoofishError("沙箱浏览器未就绪；请检查沙箱状态，不会启动本机浏览器") from exc
+        raise GoofishError(
+            f"远程浏览器未就绪；请检查 CDP 地址 {endpoint}，不会启动本机浏览器"
+        ) from exc
+
+
+def _version(endpoint: str | None = None) -> dict:
+    endpoint = resolve_endpoint(endpoint)
+    opener = build_opener(ProxyHandler({}))
+    with opener.open(endpoint + "/json/version", timeout=3) as response:
+        data = json.load(response)
+    if not isinstance(data, dict):
+        raise ValueError("invalid CDP version response")
+    return data
+
+
+def probe(endpoint: str | None = None) -> dict:
+    """Return the endpoint and whether its CDP version endpoint answers."""
+    url = resolve_endpoint(endpoint)
+    try:
+        version = _version(url)
+    except (OSError, ValueError):
+        return {"endpoint": url, "ready": False, "browser": None}
+    browser = version.get("Browser")
+    return {
+        "endpoint": url,
+        "ready": True,
+        "browser": browser if isinstance(browser, str) else None,
+    }
 
 
 @asynccontextmanager
-async def sandbox_page(*, cookies=None, persist_session: bool = True):
-    """Yield the resident browser page for one task, then save the session back.
+async def remote_page(*, endpoint: str | None = None, cookies=None, persist_session: bool = True):
+    """Yield the remote browser page for one task, then save the session back.
 
     The lock allows one task at a time to use the browser. The saved session only comes
     back when it still matches the browser generation that wrote it, which keeps an old
@@ -81,6 +142,8 @@ async def sandbox_page(*, cookies=None, persist_session: bool = True):
     """
     from .browser import _cookies_to_playwright
 
+    requested_endpoint = endpoint
+    endpoint = resolve_endpoint(requested_endpoint)
     source = resolve_cookie_path()
     if cookies is None:
         records, original_digest = read_cookie_snapshot(source)
@@ -94,20 +157,20 @@ async def sandbox_page(*, cookies=None, persist_session: bool = True):
     try:
         lock.acquire()
     except Timeout as exc:
-        raise GoofishError("沙箱浏览器正在处理另一个任务或等待人工验证；请完成后再试") from exc
+        raise GoofishError("远程浏览器正在处理另一个任务或等待人工验证；请完成后再试") from exc
     try:
-        generation = _generation()
+        generation = _generation() if requested_endpoint is None else _generation(endpoint)
         state = _read_state()
         async with async_playwright() as playwright:
             try:
-                browser = await playwright.chromium.connect_over_cdp(ENDPOINT)
+                browser = await playwright.chromium.connect_over_cdp(endpoint)
             except Exception as exc:
-                raise GoofishError("无法连接沙箱浏览器；不会回退到本机浏览器") from exc
+                raise GoofishError("无法连接远程浏览器；不会回退到本机浏览器") from exc
             context = browser.contexts[0]
             current_cookies = await context.cookies()
             current = _records_to_flat(current_cookies)
             if expected_user and current.get("unb") not in (None, expected_user):
-                raise AuthRequiredError("沙箱浏览器账号与 CLI 登录态不同，请在沙箱内重新登录")
+                raise AuthRequiredError("远程浏览器账号与 CLI 登录态不同，请在远程浏览器中重新登录")
             if state and state.get("generation") != generation:
                 saved = _records_to_flat(state["cookies"])
                 if expected_user and saved.get("unb") == expected_user:
@@ -138,9 +201,11 @@ async def sandbox_page(*, cookies=None, persist_session: bool = True):
                     )
                 except Exception as exc:
                     if failed:
-                        logger.warning("沙箱会话保存失败，已保留原登录态；请检查沙箱浏览器状态")
+                        logger.warning("远程会话保存失败，已保留原登录态；请检查远程浏览器状态")
                     else:
-                        raise GoofishError("沙箱会话保存失败；请保留窗口并检查状态目录") from exc
+                        raise GoofishError(
+                            "远程会话保存失败；请保留远程浏览器页面并检查状态目录"
+                        ) from exc
 
             # Disconnect only this Playwright connection. The browser, pages, and
             # sessionStorage keep running.

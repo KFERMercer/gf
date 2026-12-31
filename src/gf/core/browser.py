@@ -1,8 +1,8 @@
-"""Run Goofish pages in a local Chrome context or in the desktop sandbox.
+"""Run Goofish pages in a managed Chrome context or a remote CDP browser.
 
-Sandbox mode connects to a resident Chromium inside the container and keeps the same
-page and the session that survived manual verification. The notes below describe the
-default local mode.
+Managed mode launches a local Chrome that gf owns. Remote mode connects to a browser
+started elsewhere and keeps the same page and the session that survived manual
+verification. The notes below describe the managed mode.
 
 1. Prefer the system Chrome (`channel="chrome"`). The Chromium bundled with Playwright
    exposes a bare UA and CDP fingerprint, which risk control targets. A system Chrome
@@ -48,7 +48,7 @@ from loguru import logger
 
 from gf.core import paths
 from gf.core.cookie_types import CookieRecord
-from gf.core.errors import BrowserDisplayError, BrowserNotFoundError
+from gf.core.errors import BrowserBackendError, BrowserDisplayError, BrowserNotFoundError
 from gf.core.session import Session
 
 PROFILES_PARENT = paths.cache_dir() / "profiles"
@@ -67,11 +67,35 @@ _DISPLAY_HELP = (
 
 _DEFAULT_CHANNEL = "chrome"
 
+_BROWSER_ALIASES = {
+    "managed": "managed",
+    "playwright": "managed",
+    "local": "managed",
+    "chrome": "managed",
+}
+
+
+def browser_mode() -> str:
+    """Return `managed` or `remote` according to `GOOFISH_BROWSER`."""
+    raw = os.environ.get("GOOFISH_BROWSER", "").strip().lower()
+    if not raw:
+        return "managed"
+    if raw in _BROWSER_ALIASES:
+        return _BROWSER_ALIASES[raw]
+    if raw == "remote" or raw.startswith("remote:"):
+        return "remote"
+    raise BrowserBackendError(
+        f"GOOFISH_BROWSER 只能是 managed 或 remote，收到 {raw!r}",
+        hint="managed 由 gf 启动浏览器；remote 连接默认 127.0.0.1:9222，"
+        "也可写成 remote:主机:端口。",
+    )
+
+
 _BROWSER_HELP = (
     "可选：安装 Google Chrome；或设置 GOOFISH_CHROME_PATH=<浏览器可执行路径>；"
     "或设置 GOOFISH_CHROME_CHANNEL=chromium 使用 Playwright 自带 Chromium"
     "（需先 `playwright install chromium`，指纹更易被风控）；"
-    "或使用 `gf sandbox start`。"
+    "或设置 GOOFISH_BROWSER=remote 连接已启动的浏览器。"
 )
 
 
@@ -251,10 +275,10 @@ async def goofish_page(
     cookies: dict | list | None = None,
     persist_session: bool = True,
 ) -> AsyncIterator[Any]:
-    """Yield a `Page`: a local Chrome on its own profile, or the resident sandbox browser.
+    """Yield a `Page`: a managed local Chrome, or a remote browser over CDP.
 
-    Local mode uses the system Chrome. Sandbox mode uses Chromium on a virtual display.
-    The sandbox connects serially.
+    Managed mode uses the system Chrome on its own profile. Remote mode connects to a
+    browser started elsewhere and uses its page serially.
 
     `cookies` is optional. Pass a flat dict or a records list with domains to use it
     directly. Without it, the three-step fallback of `Session.load()` runs. Callers that
@@ -267,15 +291,10 @@ async def goofish_page(
             await page.goto("https://www.goofish.com/search?q=foo")
             ...
     """
-    sandbox = os.environ.get("GOOFISH_DESKTOP_SANDBOX") == "1"
-    if sandbox:
-        from gf.core.errors import GoofishError
+    if browser_mode() == "remote":
+        from .remote_browser import remote_page
 
-        if not Path("/.dockerenv").exists() or os.environ.get("DISPLAY") != ":1":
-            raise GoofishError("沙箱虚拟桌面不可用；不会回退到本机浏览器。")
-        from .sandbox_browser import sandbox_page
-
-        async with sandbox_page(cookies=cookies, persist_session=persist_session) as page:
+        async with remote_page(cookies=cookies, persist_session=persist_session) as page:
             yield page
         return
 
