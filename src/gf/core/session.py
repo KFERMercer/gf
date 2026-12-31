@@ -98,8 +98,8 @@ class Session:
 
         if "unb" not in flat or "_m_h5_tk" not in flat:
             raise AuthRequiredError(
-                f"cookie 缺失 unb / _m_h5_tk，检查 {path} 是否完整（建议先在浏览器登录 "
-                f"https://www.goofish.com 后再试 `gf auth login`）"
+                f"Cookies are missing unb / _m_h5_tk. Check that {path} is complete: "
+                f"log in to https://www.goofish.com in a browser, then run `gf auth login`."
             )
         http = requests.Session()
         http.cookies.update(flat)
@@ -158,21 +158,21 @@ def _load_or_bootstrap_cookies_with_digest(path: Path) -> tuple[list[CookieRecor
     # No local file: bootstrap from the browser unless the user disabled it.
     if os.environ.get("GOOFISH_NO_CHROME_BOOTSTRAP") == "1":
         raise AuthRequiredError(
-            f"cookie 文件不存在：{path}。\n"
-            f"请执行 `gf auth login` 从本机浏览器自动导入，"
-            f"或 `gf auth login <path>` 手动指定。"
+            f"Cookie file does not exist: {path}.\n"
+            f"Run `gf auth login` to import it from a local browser, or "
+            f"`gf auth login <path>` to set the path by hand."
         )
 
     try:
         browser, cookies = _bootstrap_from_browser()
     # A failed browser extraction falls back to a friendly error.
     except Exception as e:
-        logger.debug(f"浏览器自动导入失败：{e}")
+        logger.debug(f"Browser auto-import failed: {e}")
         raise AuthRequiredError(
-            f"cookie 文件不存在：{path}。\n"
-            f"自动从浏览器导入也失败了（{e}）。\n"
-            f"请在 Chrome / Edge / Brave 等任一浏览器里登录 https://www.goofish.com 后重试，"
-            f"或手动导出 JSON：`gf auth login <path>`。"
+            f"Cookie file does not exist: {path}.\n"
+            f"Automatic browser import also failed: {e}\n"
+            f"Log in to https://www.goofish.com in Chrome, Edge, Brave, or another browser "
+            f"and retry, or export JSON by hand: `gf auth login <path>`."
         ) from e
 
     # browser_cookie returns records, but a flat dict still has to work.
@@ -183,19 +183,20 @@ def _load_or_bootstrap_cookies_with_digest(path: Path) -> tuple[list[CookieRecor
     flat = _records_to_flat(records)
     if "unb" not in flat or "_m_h5_tk" not in flat:
         raise AuthRequiredError(
-            f"已从 {browser} 拿到 cookie，但缺 unb / _m_h5_tk 关键字段，"
-            f"未写入 {path}。请在 {browser} 里重新登录 https://www.goofish.com 后重试。"
+            f"Imported cookies from {browser}, but unb / _m_h5_tk are missing. "
+            f"Nothing was written to {path}. "
+            f"Log in to https://www.goofish.com in {browser} again and retry."
         )
 
     # Write only while the file still does not exist, so a concurrent explicit login is
     # not overwritten.
     wrote = save_cookies_if_unchanged(path, records, "")
     if wrote:
-        logger.info(f"已从 {browser} 自动导入登录态 → {path}")
+        logger.info(f"Imported login state from {browser} -> {path}")
         return records, _read_cookie_digest(path)
     # Another process wrote cookies.json meanwhile; prefer the latest on-disk snapshot.
     winner_records, winner_digest = _load_cookies_with_digest(path)
-    logger.info(f"检测到并发写入的新登录态，改用磁盘最新快照：{path}")
+    logger.info(f"A newer login state was written concurrently; using the snapshot at {path}")
     return winner_records, winner_digest
 
 
@@ -227,13 +228,15 @@ def read_cookie_snapshot(path: Path) -> tuple[list[CookieRecord], str]:
         with FileLock(str(path) + ".lock", timeout=5, mode=0o600):
             raw = path.read_bytes()
     except FileNotFoundError as exc:
-        raise AuthRequiredError("尚未保存登录态，请执行 gf auth login --qr") from exc
+        raise AuthRequiredError("No login state is saved; run gf auth login --qr") from exc
     except Timeout as exc:
-        raise GoofishError("登录态读取锁超时，请稍后重试") from exc
+        raise GoofishError("Timed out acquiring the login state read lock; retry later") from exc
     records = _decode_cookie_records(raw, path)
     flat = _records_to_flat(records)
     if not all(flat.get(key) for key in ("unb", "_m_h5_tk")):
-        raise AuthRequiredError("登录态缺少必要字段，请重新执行 gf auth login --qr")
+        raise AuthRequiredError(
+            "Login state is missing required fields; run gf auth login --qr again"
+        )
     return records, hashlib.sha256(raw).hexdigest()
 
 
@@ -256,7 +259,9 @@ def _replace_cookies(path: Path, cookies, expected_digest: str | None = None) ->
                 return False
             atomic_write_bytes(path, encrypt_cookies(records))
     except Timeout as exc:
-        raise OSError("登录态写入锁超时；原文件保留") from exc
+        raise OSError(
+            "Timed out acquiring the login state write lock; the original file is kept"
+        ) from exc
     return True
 
 
@@ -276,7 +281,7 @@ def _load_cookies_with_digest(path: Path) -> tuple[list[CookieRecord], str]:
         with FileLock(str(path) + ".lock", timeout=5, mode=0o600):
             raw = path.read_bytes()
     except Timeout as exc:
-        raise GoofishError("登录态读取锁超时，请稍后重试") from exc
+        raise GoofishError("Timed out acquiring the login state read lock; retry later") from exc
     return _decode_cookie_records(raw, path), hashlib.sha256(raw).hexdigest()
 
 
@@ -313,7 +318,7 @@ def _load_or_mint_device_id(unb: str) -> str:
             atomic_write(cache_path, {"unb": unb, "device_id": device_id})
             return device_id
     except Timeout as exc:
-        raise GoofishError("设备 ID 缓存锁超时，请稍后重试") from exc
+        raise GoofishError("Timed out acquiring the device ID cache lock; retry later") from exc
 
 
 def _load_cookies(path: Path) -> list[CookieRecord]:
@@ -329,7 +334,7 @@ def _decode_cookie_records(raw_bytes: bytes, path: Path) -> list[CookieRecord]:
         try:
             data = json.loads(raw_bytes)
         except (json.JSONDecodeError, UnicodeDecodeError) as e:
-            raise AuthRequiredError(f"cookie 文件格式不识别：{path}") from e
+            raise AuthRequiredError(f"Unrecognized cookie file format: {path}") from e
     return _coerce_records(data)
 
 
@@ -349,8 +354,8 @@ def _maybe_migrate_to_encrypted(
                 return _read_cookie_digest(path)
         else:
             write_cookies_json(path, cookies)
-        logger.info(f"已将明文 cookie 自动加密 → {path}")
+        logger.info(f"Encrypted plaintext cookies in place -> {path}")
         return _read_cookie_digest(path)
     except OSError as e:
-        logger.debug(f"自动加密迁移失败（不影响使用）：{e}")
+        logger.debug(f"Automatic encryption migration failed (still usable): {e}")
         return expected_digest

@@ -66,7 +66,7 @@ def _extract_item(card_data: dict[str, Any]) -> dict[str, Any]:
 @command(
     namespace="item",
     name="list",
-    description="查看当前账号的在售商品（API 直签）",
+    description="List the account's on-sale items (direct API)",
     strategy=Strategy.COOKIE,
     columns=["rank", "item_id", "title", "price", "status"],
 )

@@ -12,7 +12,7 @@ from gf.core.mtop import call
 @command(
     namespace="location",
     name="default",
-    description="获取账号默认发布地址",
+    description="Get the account's default publishing address",
     strategy=Strategy.COOKIE,
     columns=["prov", "city", "area", "poi", "division_id"],
 )

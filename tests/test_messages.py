@@ -135,7 +135,7 @@ def test_unconfirmed_send_is_never_reported_as_success(im, reply):
 )
 def test_nothing_is_sent_when_the_chat_is_not_established(im, lwp, reply):
     im.on(lwp, reply)
-    with pytest.raises(GoofishError, match="未发送|注册"):
+    with pytest.raises(GoofishError, match="nothing sent|registration failed"):
         send("0", "u2", "你好", item_id="123")
     assert not im.sent(SEND)
     assert bool(im.sent(CREATE)) == (lwp == CREATE)

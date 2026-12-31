@@ -2,7 +2,7 @@
 
 ## 坑 1 · 一次发完 10 件全挂
 
-**症状**：短时间连发 8-10 件 → 第 3 件开始返回 `RATE_LIMITED` 或 `GUARD_TRIPPED`
+**症状**：短时间连发 8-10 件 → 第 3 件开始返回 `RateLimitedError`，或 `RiskControlError`（circuit breaker）
 **原因**：写操作令牌桶 1 件/分钟；连发触发本地熔断，再连发触发服务端风控
 **正确姿势**：
 - 告诉用户"速率限制 1 件/分钟"
@@ -83,7 +83,7 @@
 
 **处理**：
 - 用返回的 item_id 跑 `gf item get` 查状态
-- 如果返回"不存在"/"已下架"，告诉用户去 App 看通知中心
+- 如果 item get 报 `not found`，或 `status` 是"已下架"，告诉用户去 App 看通知中心
 
 ## 反馈循环
 

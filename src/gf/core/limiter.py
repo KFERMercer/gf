@@ -56,7 +56,10 @@ def check(bucket: str, *, account: str = "") -> None:
                     for value in values
                 )
             ):
-                raise GoofishError("限流状态格式无效；未清空预算，未发起写请求")
+                raise GoofishError(
+                    "Rate limit state has an invalid format; the budget was not cleared "
+                    "and no write request was sent"
+                )
         hits = [t for t in state.get(key, []) if now - t < window]
         # Legacy state has no account field, so recent shared budget must still expire on its
         # own; an upgrade must not reset it.
@@ -65,7 +68,7 @@ def check(bucket: str, *, account: str = "") -> None:
         if len(active) >= rpm:
             wait = max(0, window - (now - active[0]))
             error = RateLimitedError(
-                f"限流：bucket={bucket} 每 {window:.0f}s 上限 {rpm}，再等 {wait:.1f}s"
+                f"Rate limited: bucket={bucket} allows {rpm} per {window:.0f}s; wait {wait:.1f}s"
             )
             error.retry_after = wait
             raise error

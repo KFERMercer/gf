@@ -32,12 +32,17 @@ async def verify_item(item_id: str, timeout: int) -> None:
                     f"https://www.goofish.com/item?id={item_id}", wait_until="domcontentloaded"
                 )
             print(
-                "请在远程浏览器里完成平台验证；页面已显示商品时可以手动刷新一次。"
-                "不会自动解题或重试。",
+                "Complete platform verification in the remote browser. Refresh once by "
+                "hand when the page shows the item. The command does not solve challenges "
+                "or retry automatically.",
                 flush=True,
             )
             await observer.wait(timeout, allow_verification=True)
-            print("已收到目标商品的成功详情响应，验证状态保留在当前远程浏览器。", flush=True)
+            print(
+                "Received a successful detail response for the target item. "
+                "The verified state stays in the current remote browser.",
+                flush=True,
+            )
         finally:
             await observer.close()
 
@@ -49,7 +54,7 @@ def main() -> None:
     parser.add_argument("--timeout", type=int, default=900)
     args = parser.parse_args()
     if not args.item_id.isdigit() or not 30 <= args.timeout <= 3600:
-        parser.error("商品 ID 或超时无效")
+        parser.error("Invalid item ID or timeout")
     try:
         asyncio.run(verify_item(args.item_id, args.timeout))
     except GoofishError as exc:

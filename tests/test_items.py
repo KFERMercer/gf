@@ -302,7 +302,7 @@ def test_virtual_category_publishes_with_an_empty_taobao_category(shop, photos):
 
 def test_publishing_stops_when_no_category_is_identified(shop, photos):
     shop.on(RECOMMEND, categories(("其他服务", None, None, True)))
-    with pytest.raises(GoofishError, match="缺少选中分类"):
+    with pytest.raises(GoofishError, match="selected category"):
         publish("标题", "描述", photos, price=1)
     assert not shop.sent(PUBLISH)
 
@@ -437,7 +437,7 @@ def test_items_not_on_sale_are_never_written(shop, photos, status):
     """Editing a delisted item relists it, and polishing spends the daily quota."""
     shop.on(DETAIL_API, detail(itemStatus=status))
     for write in (lambda: update("123", price=1, images=photos), lambda: polish("123")):
-        with pytest.raises(GoofishError, match="在售"):
+        with pytest.raises(GoofishError, match="not on sale"):
             write()
     assert set(shop.apis) == {DETAIL_API}
     shop.on(DETAIL_API, detail())
@@ -610,7 +610,7 @@ def test_risk_control_stops_all_writes_until_reset(shop, monkeypatch, home):
     with pytest.raises(RiskControlError):
         delete("123")
     before = len(shop.calls)
-    with pytest.raises(RiskControlError, match="熔断"):
+    with pytest.raises(RiskControlError, match="circuit breaker"):
         delete("123")
     assert len(shop.calls) == before
     # The circuit breaker is per account.

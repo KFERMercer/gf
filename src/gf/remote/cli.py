@@ -14,7 +14,7 @@ from gf.core.errors import GoofishError
 from gf.core.remote_browser import DEFAULT_ENDPOINT, probe, resolve_endpoint
 
 app = typer.Typer(
-    help="远程 CDP 浏览器：指定地址后复用已有浏览器的页面和登录态。",
+    help="Remote CDP browser: reuse the pages and login state of a running browser.",
     no_args_is_help=True,
 )
 
@@ -46,7 +46,10 @@ def _spawn(address: str, args: list[str], *, module: str = "gf.cli", **kwargs):
 def main(
     ctx: typer.Context,
     cdp: Annotated[
-        str, typer.Option("--cdp", help="远程 CDP 地址，格式 主机:端口，默认 127.0.0.1:9222")
+        str,
+        typer.Option(
+            "--cdp", help="Remote CDP address in host:port form (default 127.0.0.1:9222)"
+        ),
     ] = DEFAULT_ENDPOINT,
 ):
     """Select the CDP address used by every remote subcommand."""
@@ -56,7 +59,9 @@ def main(
 @app.command()
 def status(
     ctx: typer.Context,
-    cdp: Annotated[str | None, typer.Option("--cdp", help="覆盖组级 CDP 地址")] = None,
+    cdp: Annotated[
+        str | None, typer.Option("--cdp", help="Override the group-level CDP address")
+    ] = None,
 ):
     """Print whether the remote CDP endpoint is reachable."""
     address = _address(ctx, cdp)
@@ -72,11 +77,13 @@ def status(
 )
 def run(
     ctx: typer.Context,
-    cdp: Annotated[str | None, typer.Option("--cdp", help="覆盖组级 CDP 地址")] = None,
+    cdp: Annotated[
+        str | None, typer.Option("--cdp", help="Override the group-level CDP address")
+    ] = None,
 ):
     """Run a normal gf command with the remote browser."""
     if not ctx.args or ctx.args[0] == "remote":
-        _fail("请提供普通业务命令，例如 gf remote run auth status。", 2)
+        _fail("Provide a normal business command, for example gf remote run auth status.", 2)
     address = _address(ctx, cdp)
     result = _spawn(address, list(ctx.args))
     raise typer.Exit(result.returncode)
@@ -85,12 +92,16 @@ def run(
 @app.command()
 def login(
     ctx: typer.Context,
-    timeout: Annotated[int, typer.Option(min=30, max=3600, help="扫码超时秒数")] = 600,
-    cdp: Annotated[str | None, typer.Option("--cdp", help="覆盖组级 CDP 地址")] = None,
+    timeout: Annotated[
+        int, typer.Option(min=30, max=3600, help="QR code timeout in seconds")
+    ] = 600,
+    cdp: Annotated[
+        str | None, typer.Option("--cdp", help="Override the group-level CDP address")
+    ] = None,
 ):
     """Log in with a QR code in the remote browser."""
     address = _address(ctx, cdp)
-    typer.echo("请在远程浏览器里用闲鱼 App 扫码并确认。", err=True)
+    typer.echo("Scan the QR code with the Goofish app in the remote browser and confirm.", err=True)
     result = _spawn(
         address,
         ["auth", "login", "--qr", "--qr-timeout", str(timeout), "--format", "json"],
@@ -98,7 +109,7 @@ def login(
         capture_output=True,
     )
     if result.returncode:
-        _fail("远程扫码登录未完成；可重新执行 gf remote login。", result.returncode)
+        _fail("Remote QR login did not finish. Re-run gf remote login.", result.returncode)
     checked = _spawn(
         address, ["auth", "status", "--format", "json"], text=True, capture_output=True
     )
@@ -107,21 +118,29 @@ def login(
     except (ValueError, AttributeError):
         valid = False
     if not valid:
-        _fail("扫码数据已保存，但账号接口尚未确认有效；请在远程浏览器里检查登录。", 77)
-    typer.echo("远程登录成功，账号接口已确认有效。")
+        _fail(
+            "QR login data was saved, but the account API has not confirmed it. "
+            "Check the login in the remote browser.",
+            77,
+        )
+    typer.echo("Remote login succeeded; the account API confirmed it.")
 
 
 @app.command()
 def browse(
     ctx: typer.Context,
-    item_id: Annotated[str, typer.Option("--item-id", help="需要人工验证的商品 ID")],
+    item_id: Annotated[
+        str, typer.Option("--item-id", help="Item ID that needs manual verification")
+    ],
     timeout: Annotated[int, typer.Option(min=30, max=3600)] = 900,
-    cdp: Annotated[str | None, typer.Option("--cdp", help="覆盖组级 CDP 地址")] = None,
+    cdp: Annotated[
+        str | None, typer.Option("--cdp", help="Override the group-level CDP address")
+    ] = None,
 ):
     """Keep the current detail page open for manual verification in the remote browser."""
     if not item_id.isdigit():
-        _fail("商品 ID 必须为数字。", 2)
+        _fail("Item ID must be a number.", 2)
     address = _address(ctx, cdp)
-    typer.echo("请在远程浏览器里完成平台验证。", err=True)
+    typer.echo("Complete platform verification in the remote browser.", err=True)
     result = _spawn(address, [item_id, "--timeout", str(timeout)], module="gf.remote.interactive")
     raise typer.Exit(result.returncode)

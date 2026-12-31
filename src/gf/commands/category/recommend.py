@@ -39,7 +39,7 @@ def _clicked_candidate(data: dict) -> dict:
 @command(
     namespace="category",
     name="recommend",
-    description="AI 识别商品类目，输入标题+图片返回 catId/catName",
+    description="Identify an item category from the title and images, and return catId/catName",
     strategy=Strategy.COOKIE,
     columns=["cat_id", "cat_name", "channel_cat_id", "tb_cat_id", "confidence"],
 )
@@ -53,13 +53,13 @@ def recommend(
     `[{"url":"...","width":1024,"height":1024}]`, with at most 9 entries.
     """
     if not title.strip():
-        raise GoofishError("类目推荐标题不能为空")
+        raise GoofishError("Category recommendation requires a title")
     try:
         images = json.loads(images_json) if images_json else []
     except ValueError:
-        raise GoofishError("images-json 必须是有效 JSON 图片收据数组") from None
+        raise GoofishError("images-json must be a valid JSON array of image receipts") from None
     if not isinstance(images, list) or len(images) > 9:
-        raise GoofishError("images-json 必须是至多 9 张图片收据的数组")
+        raise GoofishError("images-json must be an array of at most 9 image receipts")
     images = [validate_image_receipt(value) for value in images]
     session = Session.load()
     unique_code = str(time.time_ns() // 1000)
@@ -105,7 +105,11 @@ def recommend(
     # tbCatId may be empty: virtual and service categories have no Taobao category
     # mapping.
     if not selected["catId"] or not selected["catName"] or not selected["channelCatId"]:
-        raise GoofishError("类目推荐响应缺少选中分类身份，不能继续自动发布", raw=raw)
+        raise GoofishError(
+            "Category recommendation response is missing the selected category identity; "
+            "cannot publish automatically",
+            raw=raw,
+        )
     explicit = _finite(predict.get("confidence"))
     clicked_score = _finite(clicked.get("score"))
     if explicit is not None:

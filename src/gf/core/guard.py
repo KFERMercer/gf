@@ -42,14 +42,16 @@ def _key(account: str) -> str:
 def _validate(state: dict) -> None:
     values = state.get("accounts", {})
     if not isinstance(values, dict) or any(not isinstance(key, str) for key in values):
-        raise GoofishError("熔断状态格式无效，未清空状态")
+        raise GoofishError("Circuit breaker state has an invalid format; the state was not cleared")
     for value in [state.get("until", 0), *values.values()]:
         if (
             isinstance(value, bool)
             or not isinstance(value, (float, int))
             or not math.isfinite(value)
         ):
-            raise GoofishError("熔断时间格式无效，未发起写请求")
+            raise GoofishError(
+                "Circuit breaker timestamp has an invalid format; no write request was sent"
+            )
 
 
 def check(*, account: str = "") -> None:
@@ -64,7 +66,8 @@ def check(*, account: str = "") -> None:
         if until and time.time() < until:
             remain = max(1, int(until - time.time()))
             raise RiskControlError(
-                f"风控熔断中，剩余 {remain}s。等待冷却或由操作者检查后使用 auth reset-guard。"
+                f"Risk-control circuit breaker active; {remain}s left. Wait for the "
+                "cooldown, or check the account and run auth reset-guard."
             )
 
 
@@ -110,5 +113,9 @@ def watch(*, account: str = ""):
         try:
             trip(account=account)
         except GoofishError:
-            exc.args = (str(exc) + "；本机熔断未能持久化，请停止写入并检查护栏目录",)
+            exc.args = (
+                str(exc)
+                + "; the local circuit breaker could not be persisted. "
+                "Stop writing and check the guard directory",
+            )
         raise

@@ -51,7 +51,9 @@ def resolve_endpoint(raw: str | None = None) -> str:
     try:
         port = parsed.port
     except ValueError as exc:
-        raise BrowserBackendError(f"远程 CDP 地址无效：{value!r}，应为 主机:端口") from exc
+        raise BrowserBackendError(
+            f"Invalid remote CDP address: {value!r}; expected host:port"
+        ) from exc
     if (
         parsed.scheme not in {"http", "https"}
         or not parsed.hostname
@@ -61,8 +63,8 @@ def resolve_endpoint(raw: str | None = None) -> str:
         or parsed.fragment
     ):
         raise BrowserBackendError(
-            f"远程 CDP 地址无效：{value!r}，应为 主机:端口",
-            hint="例如 GOOFISH_BROWSER=remote:127.0.0.1:9222。",
+            f"Invalid remote CDP address: {value!r}; expected host:port",
+            hint="For example, GOOFISH_BROWSER=remote:127.0.0.1:9222.",
         )
     host = f"[{parsed.hostname}]" if ":" in parsed.hostname else parsed.hostname
     return f"{parsed.scheme}://{host}:{port}"
@@ -93,7 +95,10 @@ def _read_state() -> dict | None:
                 raise ValueError("invalid cookie record")
         return state
     except (OSError, ValueError, TypeError) as exc:
-        raise GoofishError("远程会话快照不可读取；原文件保留，请检查后再继续") from exc
+        raise GoofishError(
+            "Remote session snapshot cannot be read; the original file is kept. "
+            "Check it before continuing"
+        ) from exc
 
 
 def _generation(endpoint: str | None = None) -> str:
@@ -103,7 +108,8 @@ def _generation(endpoint: str | None = None) -> str:
         return hashlib.sha256(value.encode()).hexdigest()
     except (OSError, ValueError, KeyError) as exc:
         raise GoofishError(
-            f"远程浏览器未就绪；请检查 CDP 地址 {endpoint}，不会启动本机浏览器"
+            f"Remote browser is not ready; check the CDP address {endpoint}. "
+            "No local browser will be started"
         ) from exc
 
 
@@ -157,7 +163,10 @@ async def remote_page(*, endpoint: str | None = None, cookies=None, persist_sess
     try:
         lock.acquire()
     except Timeout as exc:
-        raise GoofishError("远程浏览器正在处理另一个任务或等待人工验证；请完成后再试") from exc
+        raise GoofishError(
+            "The remote browser is handling another task or waiting for manual "
+            "verification; finish it and retry"
+        ) from exc
     try:
         generation = _generation() if requested_endpoint is None else _generation(endpoint)
         state = _read_state()
@@ -165,12 +174,17 @@ async def remote_page(*, endpoint: str | None = None, cookies=None, persist_sess
             try:
                 browser = await playwright.chromium.connect_over_cdp(endpoint)
             except Exception as exc:
-                raise GoofishError("无法连接远程浏览器；不会回退到本机浏览器") from exc
+                raise GoofishError(
+                    "Cannot connect to the remote browser; no fallback to a local browser"
+                ) from exc
             context = browser.contexts[0]
             current_cookies = await context.cookies()
             current = _records_to_flat(current_cookies)
             if expected_user and current.get("unb") not in (None, expected_user):
-                raise AuthRequiredError("远程浏览器账号与 CLI 登录态不同，请在远程浏览器中重新登录")
+                raise AuthRequiredError(
+                    "The remote browser account differs from the CLI login state; "
+                    "log in again in the remote browser"
+                )
             if state and state.get("generation") != generation:
                 saved = _records_to_flat(state["cookies"])
                 if expected_user and saved.get("unb") == expected_user:
@@ -201,10 +215,14 @@ async def remote_page(*, endpoint: str | None = None, cookies=None, persist_sess
                     )
                 except Exception as exc:
                     if failed:
-                        logger.warning("远程会话保存失败，已保留原登录态；请检查远程浏览器状态")
+                        logger.warning(
+                            "Failed to save the remote session; the original login state "
+                            "was kept. Check the remote browser"
+                        )
                     else:
                         raise GoofishError(
-                            "远程会话保存失败；请保留远程浏览器页面并检查状态目录"
+                            "Failed to save the remote session; keep the remote browser page "
+                            "open and check the state directory"
                         ) from exc
 
             # Disconnect only this Playwright connection. The browser, pages, and

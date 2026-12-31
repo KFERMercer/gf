@@ -23,13 +23,14 @@ def validate_title(title: str) -> None:
     emoji, so both are rejected before submission.
     """
     if not title.strip():
-        raise GoofishError("标题不能为空")
+        raise GoofishError("Title must not be empty")
     if len(title) > TITLE_MAX_CHARS:
         raise GoofishError(
-            f"标题最多 {TITLE_MAX_CHARS} 个字符（当前 {len(title)} 个），平台会静默截断，不提交"
+            f"Title is at most {TITLE_MAX_CHARS} characters ({len(title)} given); "
+            "the platform truncates silently, so it was not submitted"
         )
     if _EMOJI_RE.search(title):
-        raise GoofishError("标题不能包含表情符号，平台会拒绝")
+        raise GoofishError("Title must not contain emoji; the platform rejects it")
 
 
 class AttributeResolutionError(GoofishError):
@@ -53,7 +54,9 @@ def attribute_data(source: dict[str, Any]) -> dict[str, Any]:
     raw = source.get("raw", source)
     data = raw.get("data", raw) if isinstance(raw, dict) else None
     if not isinstance(data, dict):
-        raise GoofishError("属性数据必须是推荐结果或 editDetail JSON 对象")
+        raise GoofishError(
+            "Attribute data must be a recommendation result or an editDetail JSON object"
+        )
     return data
 
 
@@ -100,7 +103,7 @@ def normalize_properties(source: dict[str, Any]) -> list[dict[str, Any]]:
             entry["required"] = prop["required"] in (True, 1, "1", "true")
         values = prop.get("values", prop.get("valuesList", [])) or []
         if not isinstance(values, list):
-            raise GoofishError("属性候选值必须是数组")
+            raise GoofishError("Attribute candidate values must be an array")
         if "valueId" in prop:
             values = [*values, prop]
         for value in values:
@@ -108,7 +111,7 @@ def normalize_properties(source: dict[str, Any]) -> list[dict[str, Any]]:
                 continue
             transport = value.get("transportData") or {}
             if not isinstance(transport, dict):
-                raise GoofishError("属性候选值 transportData 必须是对象")
+                raise GoofishError("Attribute candidate transportData must be an object")
             vid = value.get("value_id", value.get("valueId"))
             if vid is None:
                 vid = transport.get("valueId")
@@ -161,13 +164,13 @@ def category_identity(
     channel_id = cat_id = category_name = ""
     for category in categories:
         if not isinstance(category, dict):
-            raise GoofishError("类目数据必须是对象")
+            raise GoofishError("Category data must be an object")
         channel = str(category.get("channel_cat_id") or category.get("channelCatId") or "")
         cat = str(category.get("cat_id") or category.get("catId") or "")
         if channel_id and channel and channel != channel_id:
-            raise GoofishError(f"类目不匹配：channelCatId {channel_id} 与 {channel}")
+            raise GoofishError(f"Category mismatch: channelCatId {channel_id} vs {channel}")
         if cat_id and cat and cat != cat_id:
-            raise GoofishError(f"类目不匹配：catId {cat_id} 与 {cat}")
+            raise GoofishError(f"Category mismatch: catId {cat_id} vs {cat}")
         channel_id = channel_id or channel
         cat_id = cat_id or cat
         category_name = category_name or str(
@@ -176,10 +179,10 @@ def category_identity(
 
     for label in [*existing, *(data.get("itemLabelExtList") or [])]:
         if not isinstance(label, dict):
-            raise GoofishError("属性标签必须是对象")
+            raise GoofishError("Attribute label must be an object")
         channel = str(label.get("channelCateId") or "")
         if channel_id and channel and channel != channel_id:
-            raise GoofishError(f"标签类目不匹配：channelCateId {channel_id} 与 {channel}")
+            raise GoofishError(f"Label category mismatch: channelCateId {channel_id} vs {channel}")
         channel_id = channel_id or channel
         if str(label.get("propertyId")) == "-10000":
             category_name = category_name or str(label.get("text") or "")
@@ -212,10 +215,13 @@ def parse_attrs(attrs: list[str] | None) -> list[tuple[str, str, bool]]:
         by_name = "=" in selection
         parts = selection.split("=" if by_name else ":", 1)
         if len(parts) != 2 or not all(p.strip() for p in parts):
-            raise GoofishError("属性格式应为 品牌=雅浚 或 propertyId:valueId（重复 --attr）")
+            raise GoofishError(
+                "Attribute must look like <name>=<value> or propertyId:valueId; "
+                "repeat --attr to set more"
+            )
         key, value = (p.strip() for p in parts)
         if not by_name and not all(p.isdecimal() for p in (key, value)):
-            raise GoofishError("属性 ID 必须是数字；名称请使用 属性名=值名")
+            raise GoofishError("Attribute IDs must be numeric; use <name>=<value> for names")
         result.append((key, value, by_name))
     return result
 
@@ -250,18 +256,25 @@ def build_labels(
     for key, value, by_name in selections:
         matches = [p for p in properties if p["property_name" if by_name else "property_id"] == key]
         if len(matches) != 1:
-            raise AttributeResolutionError(f"属性未知或有歧义：{key}；需要含名称的属性候选数据")
+            raise AttributeResolutionError(
+                f"Attribute is unknown or ambiguous: {key}; "
+                "candidate data with names is required"
+            )
         prop = matches[0]
         options = [v for v in prop["values"] if v["value_name" if by_name else "value_id"] == value]
         if len(options) != 1 or not prop["property_name"] or not options[0]["value_name"]:
             raise AttributeResolutionError(
-                f"属性值未知、缺少名称或有歧义：{key}={value}；需要含名称的属性候选数据"
+                f"Attribute value is unknown, unnamed, or ambiguous: {key}={value}; "
+                "candidate data with names is required"
             )
         if not channel_id:
-            raise GoofishError("属性缺少 channelCatId/channelCateId，请提供类目推荐结果或现有标签")
+            raise GoofishError(
+                "Attribute is missing channelCatId/channelCateId; pass a category "
+                "recommendation or existing labels"
+            )
         pid, vid = prop["property_id"], options[0]["value_id"]
         if pid in replacements:
-            raise GoofishError(f"同一属性不能重复选择：{pid}")
+            raise GoofishError(f"The same attribute cannot be selected twice: {pid}")
         template = next((x for x in existing if str(x.get("propertyId")) == pid), {})
         label = deepcopy(template)
         if str(template.get("valueId")) != vid:

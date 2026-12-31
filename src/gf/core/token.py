@@ -95,11 +95,11 @@ def get_access_token(session: Session, *, force_refresh: bool = False) -> str:
             )
             token = (raw.get("data") or {}).get("accessToken", "")
             if not token:
-                raise AuthRequiredError(f"accessToken 获取失败：{raw.get('ret')}")
+                raise AuthRequiredError(f"Failed to get accessToken: {raw.get('ret')}")
             _save_cache(session.unb, session.device_id, token)
             return token
     except Timeout as exc:
-        raise GoofishError("IM token 缓存锁超时，请稍后重试") from exc
+        raise GoofishError("Timed out acquiring the IM token cache lock; retry later") from exc
 
 
 def refresh_login(session: Session) -> dict[str, Any]:

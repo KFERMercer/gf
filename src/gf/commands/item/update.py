@@ -68,7 +68,10 @@ _LEAD_EDIT_API = "mtop.idle.idleitem.edit"
 @command(
     namespace="item",
     name="update",
-    description="修改在售商品（价格/标题/描述/图片；先拉编辑详情再回写差异字段）",
+    description=(
+        "Edit an on-sale item (price, title, description, images; loads edit details "
+        "first, then writes only changed fields)"
+    ),
     strategy=Strategy.COOKIE,
     columns=["item_id", "changed", "ok", "message"],
     write=True,
@@ -82,18 +85,28 @@ def update(
     desc: str | None = None,
     desc_file: str | None = None,
     images: Annotated[
-        list[str] | None, typer.Option(help="1~9 张：--images a.png b.jpg；也支持重复 --images")
+        list[str] | None,
+        typer.Option(help="1 to 9 images: --images a.png b.jpg; repeating --images also works"),
     ] = None,
     dry_run: bool = False,
     attr: Annotated[
         list[str] | None,
-        typer.Option(help="重复 --attr 品牌=雅浚 或 propertyId:valueId；按属性 ID 合并"),
+        typer.Option(
+            help="Repeat --attr <name>=<value> or propertyId:valueId; merged by property ID"
+        ),
     ] = None,
     clear_attrs: Annotated[
-        bool, typer.Option(help="清空旧属性后应用 --attr，保留分类标签")
+        bool,
+        typer.Option(
+            help="Drop existing attributes before applying --attr, but keep the category label"
+        )
     ] = False,
     attributes_json: Annotated[
-        str, typer.Option(help="gf category recommend 输出的 JSON；用于解析新属性值")
+        str,
+        typer.Option(
+            help="JSON printed by gf category recommend; "
+            "used to resolve new attribute values"
+        )
     ] = "",
 ) -> dict[str, Any]:
     """Edit an on-sale item's price, title, description, images, or attributes.
@@ -106,9 +119,11 @@ def update(
     try:
         attribute_source = json.loads(attributes_json) if attributes_json else {}
     except ValueError:
-        raise GoofishError("attributes-json 必须是类目推荐或 editDetail JSON 对象") from None
+        raise GoofishError(
+            "attributes-json must be a category recommendation or editDetail JSON object"
+        ) from None
     if not isinstance(attribute_source, dict):
-        raise GoofishError("attributes-json 必须是 JSON 对象")
+        raise GoofishError("attributes-json must be a JSON object")
     attribute_source = unwrap_recommendation(attribute_source)
     desc_text = _resolve_desc(desc, desc_file)
     image_paths = _validate_images(images or [])
@@ -121,15 +136,18 @@ def update(
         and not clear_attrs
     ):
         raise GoofishError(
-            "必须至少提供 --price / --title / --desc(--desc-file) / "
-            "--images / --attr / --clear-attrs 之一"
+            "Provide at least one of --price, --title, --desc/--desc-file, --images, "
+            "--attr, or --clear-attrs"
         )
     if title is not None:
         validate_title(title)
     if desc_text is not None and len(desc_text) > _DESC_MAX_LEN:
-        raise GoofishError(f"描述最长 {_DESC_MAX_LEN} 字（当前 {len(desc_text)} 字），不做静默截断")
+        raise GoofishError(
+            f"Description is at most {_DESC_MAX_LEN} characters "
+            f"({len(desc_text)} given); it is never truncated silently"
+        )
     if price is not None and price <= 0:
-        raise GoofishError("价格必须大于 0（单位元，最多两位小数）")
+        raise GoofishError("Price must be greater than 0 (in yuan, at most two decimal places)")
 
     cents = _money(price) if price is not None else None
     if dry_run:
@@ -165,7 +183,7 @@ def update(
             "would_overwrite": would,
             "changed": {},
             "ok": None,
-            "message": "dry-run：未发送任何请求；old 值在真实执行时由 editDetail 决定",
+            "message": "dry-run: no request sent; old values come from editDetail in a real run",
         }
     session = Session.load()
     detail_raw = call(
@@ -177,7 +195,7 @@ def update(
     )
     detail = detail_raw.get("data") if isinstance(detail_raw, dict) else None
     if not isinstance(detail, dict) or not detail:
-        raise GoofishError("editDetail 返回为空，无法构造编辑 payload")
+        raise GoofishError("editDetail returned nothing; cannot build an edit payload")
 
     # edit has publish semantics, so sending editDetail back verbatim cannot keep the
     # listing state: editing a delisted item flips itemStatus 1->0 and quantity 0->1,
@@ -185,8 +203,8 @@ def update(
     item_status = str(detail.get("itemStatus") or "").strip()
     if item_status != "0":
         raise GoofishError(
-            f"商品 {item_id} 当前不是在售状态（itemStatus={item_status or '缺失'}），"
-            "编辑会把已下架商品重新上架；请先上架或在 App 内修改。"
+            f"Item {item_id} is not on sale (itemStatus={item_status or 'missing'}). "
+            "Editing would relist an off-shelf item; list it again first or edit it in the app."
         )
     labels = None
 
@@ -248,15 +266,17 @@ def update(
                 if "LEAD_ITEM_NOT_SUPPORT_CURRENT_EDIT_PATH" not in str(exc):
                     raise
                 raise GoofishError(
-                    "该商品是线索宝贝（服务类目），PC 与通用编辑链路均被平台拒绝；"
-                    "请在闲鱼 App 内修改，或下架后重新发布。原始错误：" + str(exc)
+                    "This is a lead item (service category). The platform rejected both the "
+                    "PC and the general edit paths. Edit it in the Goofish app, or take it "
+                    "down and publish again. Original error: " + str(exc)
                 ) from exc
             ret = raw.get("ret") or []
             joined = " | ".join(ret)
             if "LEAD_ITEM_NOT_SUPPORT_CURRENT_EDIT_PATH" in joined:
                 raise GoofishError(
-                    "该商品是线索宝贝（服务类目），PC 与通用编辑链路均被平台拒绝；"
-                    "请在闲鱼 App 内修改，或下架后重新发布。原始错误：" + joined
+                    "This is a lead item (service category). The platform rejected both the "
+                    "PC and the general edit paths. Edit it in the Goofish app, or take it "
+                    "down and publish again. Original error: " + joined
                 )
     old_text = detail.get("itemTextDTO") or {}
     old_images = detail.get("imageInfoDOList") or []
@@ -297,11 +317,11 @@ def update(
 
 def _resolve_desc(desc: str | None, desc_file: str | None) -> str | None:
     if desc is not None and desc_file is not None:
-        raise GoofishError("--desc 与 --desc-file 只能二选一")
+        raise GoofishError("Use only one of --desc and --desc-file")
     if desc_file is not None:
         path = Path(desc_file).expanduser()
         if not path.is_file():
-            raise GoofishError(f"描述文件不存在：{desc_file}")
+            raise GoofishError(f"Description file does not exist: {desc_file}")
         return path.read_text(encoding="utf-8")
     return desc
 
@@ -310,14 +330,14 @@ def _validate_images(paths: list[str]) -> list[Path] | None:
     if not paths:
         return None
     if len(paths) < _IMAGES_MIN or len(paths) > _IMAGES_MAX:
-        raise GoofishError(f"图片数量必须在 {_IMAGES_MIN}~{_IMAGES_MAX} 张之间")
+        raise GoofishError(f"Image count must be between {_IMAGES_MIN} and {_IMAGES_MAX}")
     resolved: list[Path] = []
     for raw in paths:
         source = Path(raw).expanduser()
         if not source.is_file() or source.stat().st_size == 0:
-            raise GoofishError(f"图片文件不存在或为空：{raw}")
+            raise GoofishError(f"Image file does not exist or is empty: {raw}")
         if source.suffix.lower() not in _IMAGE_EXTS:
-            raise GoofishError(f"不支持的图片格式：{raw}（仅支持 png/jpg/webp）")
+            raise GoofishError(f"Unsupported image format: {raw} (png/jpg/webp only)")
         resolved.append(source)
     return resolved
 
@@ -473,5 +493,5 @@ def _update_labels(
         if not hint:
             raise
         raise GoofishError(
-            f"{exc}；请将 gf category recommend 的输出通过 --attributes-json 传入"
+            f"{exc}. Pass the output of gf category recommend through --attributes-json"
         ) from exc

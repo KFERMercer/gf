@@ -23,7 +23,10 @@ from gf.core.ws import (
 @command(
     namespace="message",
     name="watch",
-    description="常驻 IM 长连接，下行事件以 JSONL 输出到 stdout（Ctrl-C 退出）",
+    description=(
+        "Keep a long-lived IM connection and write downstream events to stdout as "
+        "JSONL (Ctrl-C to exit)"
+    ),
     strategy=Strategy.COOKIE,
     columns=[],
 )
@@ -62,5 +65,5 @@ def watch() -> dict[str, Any]:
     try:
         asyncio.run(run_forever(session, handler=_handler))
     except KeyboardInterrupt:
-        logger.info("[watch] 用户中断")
+        logger.info("[watch] interrupted by user")
     return {"ok": True}

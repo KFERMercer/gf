@@ -89,7 +89,7 @@ def _get_loader(browser: str):
     loader = getattr(bc3, browser, None)
     if loader is None or not callable(loader):
         raise BrowserCookieError(
-            f"不认识的浏览器：{browser!r}。支持列表：{', '.join(available_browsers())}"
+            f"Unknown browser: {browser!r}. Supported: {', '.join(available_browsers())}"
         )
     return loader
 
@@ -110,7 +110,7 @@ def _extract_in_process(browser: str) -> list[dict[str, str]] | None:
         jars = [loader(domain_name=domain) for domain in GOOFISH_DOMAINS]
     # A missing browser, a locked cookie database, and a failed decryption land here.
     except Exception as e:
-        logger.trace(f"{browser} in-process 抽取失败：{e}")
+        logger.trace(f"{browser} in-process extraction failed: {e}")
         return None
 
     return _jars_to_dict(jars)
@@ -171,21 +171,21 @@ print(json.dumps({"cookies": {r["name"]: r["value"] for r in out}, "_v2": out}))
             timeout=15,
         )
     except (subprocess.TimeoutExpired, OSError) as e:
-        logger.trace(f"{browser} subprocess 调用失败：{e}")
+        logger.trace(f"{browser} subprocess call failed: {e}")
         return None
 
     if result.returncode != 0:
-        logger.trace(f"{browser} subprocess 退出非零：{result.stderr.strip()}")
+        logger.trace(f"{browser} subprocess exited non-zero: {result.stderr.strip()}")
         return None
 
     try:
         data = json.loads(result.stdout.strip() or "{}")
     except json.JSONDecodeError as e:
-        logger.trace(f"{browser} subprocess 输出非 JSON：{e}")
+        logger.trace(f"{browser} subprocess output is not JSON: {e}")
         return None
 
     if "error" in data:
-        logger.trace(f"{browser} subprocess 抽取失败：{data['error']}")
+        logger.trace(f"{browser} subprocess extraction failed: {data['error']}")
         return None
 
     v2 = data.get("_v2")
@@ -273,14 +273,14 @@ def extract_goofish_cookies(
         if cookies:
             return browser, cookies
         raise BrowserCookieError(
-            f"{browser} 里没找到有效的闲鱼登录态（缺 unb / _m_h5_tk）。"
-            f"请先在 {browser} 里登录 https://www.goofish.com。"
+            f"No valid Goofish login state in {browser} (unb / _m_h5_tk missing). "
+            f"Log in to https://www.goofish.com in {browser} first."
         )
 
     browsers = available_browsers()
     if not browsers:
         raise BrowserCookieError(
-            "browser_cookie3 没枚举到任何浏览器。请确认安装：`pip install browser-cookie3`。"
+            "browser_cookie3 found no browsers. Check the install: `pip install browser-cookie3`."
         )
 
     # Probe every browser concurrently and return on the first success. A `with
@@ -304,6 +304,6 @@ def extract_goofish_cookies(
 
     tried = ", ".join(browsers)
     raise BrowserCookieError(
-        f"所有浏览器都没找到闲鱼登录态（试过：{tried}）。"
-        f"请在任一浏览器里登录 https://www.goofish.com 后重试。"
+        f"No browser had a Goofish login state (tried: {tried}). "
+        f"Log in to https://www.goofish.com in any browser and retry."
     )

@@ -30,9 +30,14 @@ def read_json(path: Path) -> dict[str, Any]:
     try:
         value = json.loads(path.read_text())
     except (OSError, ValueError) as exc:
-        raise GoofishError("本机护栏状态不可读取；保留原文件，请检查配置或恢复备份") from exc
+        raise GoofishError(
+            "Local guard state cannot be read; the original file is kept. "
+            "Check the config or restore a backup"
+        ) from exc
     if not isinstance(value, dict):
-        raise GoofishError("本机护栏状态格式无效；未清空已有状态")
+        raise GoofishError(
+            "Local guard state has an invalid format; existing state was not cleared"
+        )
     return value
 
 
@@ -72,6 +77,10 @@ def locked_state(path: Path) -> Iterator[dict[str, Any]]:
             yield value
             atomic_write(path, value)
     except Timeout as exc:
-        raise GoofishError("本机护栏状态锁超时，未发起写请求") from exc
+        raise GoofishError(
+            "Timed out acquiring the local guard state lock; no write request was sent"
+        ) from exc
     except OSError:
-        raise GoofishError("本机护栏状态无法持久化，请检查目录权限或磁盘空间") from None
+        raise GoofishError(
+            "Local guard state cannot be persisted; check directory permissions or disk space"
+        ) from None

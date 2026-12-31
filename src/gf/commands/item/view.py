@@ -22,7 +22,7 @@ from gf.core.item_page import read_item_page
 def _normalize_item_id(value: Any) -> str:
     s = str(value or "").strip()
     if not re.fullmatch(r"\d+", s):
-        raise GoofishError(f"item_id 必须是数字，收到：{value!r}")
+        raise GoofishError(f"item_id must be a number, got {value!r}")
     return s
 
 
@@ -80,18 +80,23 @@ async def _run(item_id: str) -> dict[str, Any]:
         message = " | ".join(ret)
         code = ret[0].partition("::")[0]
         if "SESSION_EXPIRED" in message:
-            raise AuthRequiredError("mtop 返回 session 过期：" + message, raw=exc.raw) from exc
-        raise GoofishError(f"mtop 调用失败 [{code}]: {message}", raw=exc.raw) from exc
+            raise AuthRequiredError(
+                "mtop returned an expired session: " + message, raw=exc.raw
+            ) from exc
+        raise GoofishError(f"mtop call failed [{code}]: {message}", raw=exc.raw) from exc
     result = _view_result(raw, item_id)
     if not result.get("title"):
-        raise GoofishError(f"未拿到商品 {item_id} 的标题，接口返回为空")
+        raise GoofishError(f"Item {item_id} has no title; the API returned an empty one")
     return result
 
 
 @command(
     namespace="item",
     name="view",
-    description="浏览器视角查看商品详情（读取页面响应，含图片和卖家字段）",
+    description=(
+        "View item details as the browser sees them (reads the page response, "
+        "including images and seller fields)"
+    ),
     strategy=Strategy.COOKIE,
     columns=[
         "item_id",

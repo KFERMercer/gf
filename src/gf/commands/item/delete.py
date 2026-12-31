@@ -8,7 +8,10 @@ from gf.core.write_operation import write_operation
 @command(
     namespace="item",
     name="delete",
-    description="下架/删除商品（写操作，受限流和风控护栏保护）",
+    description=(
+        "Take down or delete an item (write operation, guarded by rate limits and "
+        "risk control)"
+    ),
     strategy=Strategy.COOKIE,
     columns=["item_id", "ok", "message"],
     write=True,

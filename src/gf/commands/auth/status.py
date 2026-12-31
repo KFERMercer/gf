@@ -12,7 +12,7 @@ from gf.core.mtop import call
 @command(
     namespace="auth",
     name="status",
-    description="检查登录态是否有效，返回 unb / tracknick / 昵称",
+    description="Check whether the login state is valid and return unb / tracknick / nickname",
     strategy=Strategy.COOKIE,
     columns=["unb", "tracknick", "nick", "valid"],
 )

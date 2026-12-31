@@ -13,7 +13,7 @@ from gf.core.mtop import call
 @command(
     namespace="item",
     name="get",
-    description="查询闲鱼商品详情（只读）",
+    description="Query Goofish item details (read-only)",
     strategy=Strategy.COOKIE,
     columns=["item_id", "title", "price", "seller_nick", "status"],
 )
@@ -27,7 +27,7 @@ def get(item_id: str, compact: bool = False) -> dict[str, Any]:
         if not str(item_id).isdigit():
             from gf.core.errors import GoofishError
 
-            raise GoofishError("商品 ID 必须为数字")
+            raise GoofishError("Item ID must be a number")
         raw = asyncio.run(fetch_item_page(str(item_id)))
         return normalize_item(raw, str(item_id), compact=compact)
     session = Session.load()

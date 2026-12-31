@@ -61,7 +61,7 @@ def command(
             write=write,
         )
         if cmd.full_name in _REGISTRY:
-            raise RuntimeError(f"重复注册命令：{cmd.full_name}")
+            raise RuntimeError(f"Command registered twice: {cmd.full_name}")
         _REGISTRY[cmd.full_name] = cmd
         return func
 

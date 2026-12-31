@@ -55,5 +55,7 @@ def decrypt_cookies(raw: bytes) -> dict | list:
     try:
         plain = Fernet(_machine_key()).decrypt(raw)
     except InvalidToken as e:
-        raise ValueError("cookie 解密失败（可能在其他机器上加密的）") from e
+        raise ValueError(
+            "Cookie decryption failed; they may have been encrypted on another machine"
+        ) from e
     return json.loads(plain)

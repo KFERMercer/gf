@@ -60,8 +60,8 @@ _TAOBAO_COOKIE_NAMES = {"_m_h5_tk", "_m_h5_tk_enc", "x5sec", "sgcookie", "cookie
 
 
 _DISPLAY_HELP = (
-    "Linux 无可用显示器：请安装 xvfb，或使用 xvfb-run 启动命令，"
-    "或设置 GOOFISH_HEADLESS=1（headless 可能触发平台风控）。"
+    "Linux has no display. Install xvfb, start the command with xvfb-run, or set "
+    "GOOFISH_HEADLESS=1 (headless mode may trigger platform risk control)."
 )
 
 
@@ -85,17 +85,17 @@ def browser_mode() -> str:
     if raw == "remote" or raw.startswith("remote:"):
         return "remote"
     raise BrowserBackendError(
-        f"GOOFISH_BROWSER 只能是 managed 或 remote，收到 {raw!r}",
-        hint="managed 由 gf 启动浏览器；remote 连接默认 127.0.0.1:9222，"
-        "也可写成 remote:主机:端口。",
+        f"GOOFISH_BROWSER must be managed or remote, got {raw!r}",
+        hint="managed lets gf start the browser; remote connects to 127.0.0.1:9222 by "
+        "default and also accepts remote:host:port.",
     )
 
 
 _BROWSER_HELP = (
-    "可选：安装 Google Chrome；或设置 GOOFISH_CHROME_PATH=<浏览器可执行路径>；"
-    "或设置 GOOFISH_CHROME_CHANNEL=chromium 使用 Playwright 自带 Chromium"
-    "（需先 `playwright install chromium`，指纹更易被风控）；"
-    "或设置 GOOFISH_BROWSER=remote 连接已启动的浏览器。"
+    "Optional: install Google Chrome; or set GOOFISH_CHROME_PATH=<browser executable>; "
+    "or set GOOFISH_CHROME_CHANNEL=chromium to use the Chromium bundled with Playwright "
+    "(run `playwright install chromium` first; its fingerprint is easier for risk "
+    "control to flag); or set GOOFISH_BROWSER=remote to connect to a running browser."
 )
 
 
@@ -113,13 +113,13 @@ def browser_launch_options() -> dict[str, Any]:
         resolved = Path(path).expanduser()
         if not resolved.is_file():
             raise BrowserNotFoundError(
-                f"GOOFISH_CHROME_PATH 指向的浏览器不存在：{resolved}",
+                f"GOOFISH_CHROME_PATH points to a browser that does not exist: {resolved}",
                 hint=_BROWSER_HELP,
             )
         if "GOOFISH_CHROME_CHANNEL" in os.environ:
             logger.warning(
-                "同时设置了 GOOFISH_CHROME_PATH 与 GOOFISH_CHROME_CHANNEL，"
-                "以 GOOFISH_CHROME_PATH 为准"
+                "Both GOOFISH_CHROME_PATH and GOOFISH_CHROME_CHANNEL are set; "
+                "GOOFISH_CHROME_PATH wins"
             )
         return {"executable_path": str(resolved)}
     channel = os.environ.get("GOOFISH_CHROME_CHANNEL", _DEFAULT_CHANNEL).strip()
@@ -127,8 +127,8 @@ def browser_launch_options() -> dict[str, Any]:
 
 
 _BUNDLED_MISSING_HELP = (
-    "Playwright 自带 Chromium 未下载：先运行 `playwright install chromium`；"
-    "或设置 GOOFISH_CHROME_PATH=<浏览器可执行路径>。"
+    "The Chromium bundled with Playwright is not downloaded. Run "
+    "`playwright install chromium`, or set GOOFISH_CHROME_PATH=<browser executable>."
 )
 
 
@@ -350,14 +350,14 @@ async def local_context(
                         raise
                     first_line = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
                     raise BrowserNotFoundError(
-                        f"找不到可用的浏览器（{first_line}）。{hint}",
+                        f"No usable browser found ({first_line}). {hint}",
                         hint=hint,
                     ) from exc
                 try:
                     try:
                         await context.add_cookies(pw_cookies)
                     except Exception as e:
-                        logger.warning(f"注入 cookie 失败：{e}")
+                        logger.warning(f"Injecting cookies failed: {e}")
                     # Hide the webdriver flag; a CDP probe checks it beyond cookies.
                     await context.add_init_script(
                         "Object.defineProperty(navigator, 'webdriver', {get: () => undefined});"

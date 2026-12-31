@@ -8,14 +8,14 @@
 |---|---|
 | `FAIL_SYS_ILLEGAL_ACCESS` | h5 mtop 接口明确拒绝 |
 | `RGV587` | 淘系风控拦截码（可能出现在 response body） |
-| `item publish` / `item delete` 返回 `GUARD_TRIPPED` | 本地熔断触发 |
+| `item publish` / `item delete` 返回 `RiskControlError`（`circuit breaker`） | 本地熔断触发 |
 | `search items` / `item view` 的浏览器路径返回 ERR_ABORTED 或 CAPTCHA 页面 | 风控重定向 |
 
 ## 错误心智模型
 
 ```
 ┌────────────────────────────┐
-│  本地熔断（GUARD_TRIPPED）  │  ← auth reset-guard 能解
+│  本地熔断（circuit breaker）│  ← auth reset-guard 能解
 │  短时间多次失败触发         │
 ├────────────────────────────┤
 │  服务端风控（RGV587）       │  ← auth reset-guard 解不了

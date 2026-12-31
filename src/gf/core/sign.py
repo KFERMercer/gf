@@ -90,7 +90,7 @@ class _Reader:
     def take(self, size: int) -> bytes:
         end = self.pos + size
         if end > len(self.data):
-            raise ValueError("推送数据不完整")
+            raise ValueError("Push data is truncated")
         chunk = self.data[self.pos : end]
         self.pos = end
         return chunk
@@ -109,7 +109,7 @@ class _Reader:
         for _ in range(size):
             key = self.value()
             if isinstance(key, (dict, list)):
-                raise ValueError("推送数据的键类型无效")
+                raise ValueError("Push data has an invalid key type")
             # JSON object keys must be strings; booleans and null follow the JS spelling.
             result[key if isinstance(key, str) else _js_key(key)] = self.value()
         return result
@@ -138,7 +138,7 @@ class _Reader:
             return self.array(self.number(fmt))
         if fmt := _MAPS.get(token):
             return self.map(self.number(fmt))
-        raise ValueError(f"不支持的推送数据类型 0x{token:02x}")
+        raise ValueError(f"Unsupported push data type 0x{token:02x}")
 
 
 def _js_number(value: int | float) -> int | float | None:
@@ -162,9 +162,9 @@ def decode_push(data: str) -> Any:
     try:
         raw = base64.b64decode(text + "=" * (-len(text) % 4))
     except binascii.Error as exc:
-        raise ValueError("推送数据不是有效的 base64") from exc
+        raise ValueError("Push data is not valid base64") from exc
     reader = _Reader(raw)
     value = reader.value()
     if reader.pos != len(raw):
-        raise ValueError("推送数据末尾有多余内容")
+        raise ValueError("Push data has trailing bytes")
     return value

@@ -18,7 +18,7 @@ from gf.remote.cli import app as remote_app
 
 app = typer.Typer(
     name="gf",
-    help="闲鱼 CLI — 为闲鱼自动化运营提供结构化命令。",
+    help="Goofish CLI: structured commands for automating Goofish operations.",
     no_args_is_help=True,
     add_completion=False,
 )
@@ -52,7 +52,7 @@ def _format_option() -> typer.Option:
         Format.TABLE.value,
         "--format",
         "-f",
-        help="输出格式：json/yaml/table/md/csv",
+        help="Output format: json/yaml/table/md/csv",
     )
 
 
@@ -121,7 +121,7 @@ def build_app() -> typer.Typer:
     for ns, cmds in by_ns.items():
         sub = typer.Typer(
             name=ns,
-            help=f"{ns} 子命令（{len(cmds)} 个）",
+            help=f"{ns} subcommands ({len(cmds)} total)",
             no_args_is_help=True,
             add_completion=False,
         )

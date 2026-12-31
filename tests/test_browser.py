@@ -129,7 +129,7 @@ def test_item_get_returns_typed_fields_and_optional_raw(account, gateway):
 
 
 def test_malformed_item_id_never_opens_a_browser():
-    with pytest.raises(GoofishError, match="必须是数字"):
+    with pytest.raises(GoofishError, match="must be a number"):
         view("123&x=1")
 
 
@@ -170,7 +170,7 @@ async def test_token_rotation_inside_the_page_is_not_a_failure():
 
 async def test_verification_is_left_to_the_user_and_ends_at_the_deadline():
     risk = answer(detail(ret="RGV587_ERROR::SM"))
-    with pytest.raises(RiskControlError, match="人工验证"):
+    with pytest.raises(RiskControlError, match="manual verification"):
         await read_item_page(Tab(risk), "123")
 
     async def verify(*later):
@@ -402,9 +402,9 @@ def test_transient_login_wall_is_retried_once(site):
 @pytest.mark.parametrize(
     ("page", "message"),
     [
-        ("RGV587_ERROR::SM", "风控"),
-        ("FAIL_BIZ::拒绝", "拒绝"),
-        ({"ret": ["SUCCESS::"], "data": {}}, "响应结构"),
+        ("RGV587_ERROR::SM", "risk control"),
+        ("FAIL_BIZ::拒绝", "rejected"),
+        ({"ret": ["SUCCESS::"], "data": {}}, "structure"),
     ],
 )
 def test_first_page_failure_is_an_error_not_an_empty_result(site, page, message):
@@ -661,9 +661,9 @@ def test_import_finds_the_logged_in_browser_and_takes_only_alibaba_cookies(home,
 @pytest.mark.parametrize(
     ("name", "message"),
     [
-        ("auto", "所有浏览器都没找到"),
-        ("edge", "edge 里没找到"),
-        ("netscape", "不认识的浏览器"),
+        ("auto", "No browser had"),
+        ("edge", "in edge"),
+        ("netscape", "Unknown browser"),
     ],
 )
 def test_failed_import_explains_why(home, installed, name, message):
@@ -724,4 +724,4 @@ def test_qr_login_without_a_browser_says_so(chrome):
     chrome.error = "Chromium distribution 'chrome' is not found at /opt"
     result = runner.invoke(app, ["auth", "login", "--qr"])
     assert result.exit_code == 1
-    assert "找不到可用的浏览器" in result.output
+    assert "No usable browser found" in result.output

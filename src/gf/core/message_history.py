@@ -115,17 +115,17 @@ def parse_message(model: dict[str, Any], cid: str) -> dict[str, Any]:
     when the message carries images.
     """
     if not isinstance(model, dict) or not isinstance(model.get("message"), dict):
-        raise GoofishError("消息记录缺少 message 对象")
+        raise GoofishError("Message record is missing the message object")
     message = model.get("message") or {}
     extension = message.get("extension") or {}
     content = message.get("content") or {}
     if not isinstance(extension, dict) or not isinstance(content, dict):
-        raise GoofishError("消息扩展或正文格式无效")
+        raise GoofishError("Message extension or body has an invalid format")
     payload = content
     parse_error = ""
     custom = content.get("custom") or {}
     if not isinstance(custom, dict):
-        raise GoofishError("消息 custom 正文格式无效")
+        raise GoofishError("Message custom body has an invalid format")
     if custom.get("data"):
         try:
             payload = json.loads(base64.b64decode(custom["data"]))
@@ -134,11 +134,11 @@ def parse_message(model: dict[str, Any], cid: str) -> dict[str, Any]:
                 "contentType": content.get("contentType"),
                 "summary": custom.get("summary", ""),
             }
-            parse_error = "消息正文无法解码"
+            parse_error = "Message body cannot be decoded"
     sender = message.get("sender") or {}
     receivers = message.get("receivers") or []
     if not isinstance(sender, dict) or not isinstance(receivers, list):
-        raise GoofishError("消息参加者格式无效")
+        raise GoofishError("Message participants have an invalid format")
     created_at = timestamp(message.get("createAt"))
     msg_kind, summary, image_urls = summarize_message(payload)
     result: dict[str, Any] = {
@@ -175,7 +175,7 @@ async def history_connection(session: Session) -> AsyncIterator[Any]:
         heartbeat = asyncio.create_task(heartbeat_loop(ws))
         try:
             if not await wait_ready(ws, mids=mids):
-                raise GoofishError("IM 消息读取连接未就绪")
+                raise GoofishError("IM message read connection is not ready")
             yield ws
         finally:
             heartbeat.cancel()
@@ -197,12 +197,12 @@ async def _send_page_request(ws: Any, mid: str, cid: str, cursor: Any, page_size
 
 def _page_body(ack: dict[str, Any] | None) -> dict[str, Any]:
     if ack is None:
-        raise GoofishError("读取消息页超时")
+        raise GoofishError("Timed out reading the message page")
     if ack.get("code") != 200:
-        raise GoofishError(f"读取消息页被拒绝：code={ack.get('code')}")
+        raise GoofishError(f"Message page read was rejected: code={ack.get('code')}")
     body = ack.get("body")
     if not isinstance(body, dict) or not isinstance(body.get("userMessageModels"), list):
-        raise GoofishError("消息页响应缺少 userMessageModels")
+        raise GoofishError("Message page response is missing userMessageModels")
     return body
 
 
@@ -242,9 +242,12 @@ async def read_history(
     """
     cid = normalize_id(cid)
     if not cid or "@" in cid:
-        raise GoofishError("cid 必须是有效会话标识")
+        raise GoofishError("cid must be a valid conversation ID")
     if not 1 <= page_size <= 100 or limit < 0 or timeout <= 0 or not math.isfinite(timeout):
-        raise GoofishError("limit-per-page 必须为 1–100，limit 不得为负，timeout 必须大于 0")
+        raise GoofishError(
+            "limit-per-page must be 1 to 100, limit must not be negative, "
+            "and timeout must be greater than 0"
+        )
     messages: dict[str | tuple[str, int], dict[str, Any]] = {}
     cursor: Any = 9007199254740991
     cursors: set[str] = set()
@@ -252,7 +255,7 @@ async def read_history(
         async with asyncio.timeout(timeout), history_connection(session) as ws:
             while True:
                 if str(cursor) in cursors:
-                    raise GoofishError("消息分页游标没有推进")
+                    raise GoofishError("Message pagination cursor did not advance")
                 cursors.add(str(cursor))
                 count = min(page_size, limit - len(messages)) if limit else page_size
                 body = await read_page(ws, cid, cursor, count)
@@ -267,11 +270,18 @@ async def read_history(
                     break
                 cursor = body.get("nextCursor")
                 if cursor is None or not body["userMessageModels"]:
-                    raise GoofishError("消息分页声称有下一页，但没有有效游标或消息")
+                    raise GoofishError(
+                        "Message pagination claims another page but has no usable "
+                        "cursor or messages"
+                    )
     except TimeoutError as exc:
-        raise GoofishError("读取会话历史超时，可增大 --timeout 或使用 --limit") from exc
+        raise GoofishError(
+            "Timed out reading conversation history; raise --timeout or use --limit"
+        ) from exc
     except (ConnectionClosed, OSError, InvalidHandshake) as exc:
-        raise GoofishError(f"IM 消息连接失败或中断：{type(exc).__name__}") from None
+        raise GoofishError(
+            f"IM message connection failed or dropped: {type(exc).__name__}"
+        ) from None
     ordered = sorted(messages.values(), key=lambda m: m["created_at"] or 0)
     return ordered[-limit:] if limit else ordered
 
@@ -346,7 +356,11 @@ async def recent_messages(
                     task.cancel()
                 await asyncio.gather(receiver, finished, *readers, return_exceptions=True)
     except (TimeoutError, ConnectionClosed, OSError, InvalidHandshake, GoofishError) as exc:
-        reason = str(exc) if isinstance(exc, GoofishError) else "会话摘要读取超时或连接断开"
+        reason = (
+            str(exc)
+            if isinstance(exc, GoofishError)
+            else "Timed out reading conversation summaries or the connection dropped"
+        )
         errors.update(
             {cid: reason for cid in pending if cid not in histories and cid not in errors}
         )

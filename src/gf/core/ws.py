@@ -202,7 +202,10 @@ async def wait_ready(
 
         frame_mid = (frame.get("headers") or {}).get("mid")
         if reg_mid and frame_mid == reg_mid and frame.get("code") != 200:
-            raise GoofishError(f"IM 注册失败：/reg 返回 code={frame.get('code')}，未发送")
+            raise GoofishError(
+                f"IM registration failed: /reg returned code={frame.get('code')}; "
+                "nothing sent"
+            )
         if ack_diff_mid and frame_mid == ack_diff_mid and frame.get("code") != 200:
             logger.debug("ackDiff rejected with code={} (non-fatal)", frame.get("code"))
 
@@ -514,7 +517,7 @@ async def collect_session_cids(
                     continue
                 frame_mid = (msg.get("headers") or {}).get("mid")
                 if frame_mid == reg_mid and msg.get("code") != 200:
-                    raise GoofishError(f"IM 会话发现注册失败：code={msg.get('code')}")
+                    raise GoofishError(f"IM discovery registration failed: code={msg.get('code')}")
                 with suppress(Exception):
                     await ws.send(json.dumps(build_ack(msg)))
 
@@ -545,7 +548,7 @@ async def collect_session_cids(
                             entry["participant_user_ids"] = merged_p
                     else:
                         logger.debug(
-                            "listNewest 未返回预期列表（code={}），已回退被动推送",
+                            "listNewest returned no usable list (code={}); using passive push",
                             msg.get("code"),
                         )
                     continue
@@ -853,19 +856,19 @@ async def run_forever(
     try:
         while True:
             try:
-                logger.info("WS 连接中…")
+                logger.info("WS connecting")
                 await _one_session()
-                logger.info("WS 正常退出，3s 后重连")
+                logger.info("WS exited normally; reconnecting in 3s")
                 backoff = 1.0
                 await asyncio.sleep(3)
             except websockets.exceptions.ConnectionClosed as e:
-                logger.warning(f"WS 断连：{e}；{backoff:.1f}s 后重连")
+                logger.warning(f"WS disconnected: {e}; reconnecting in {backoff:.1f}s")
                 await asyncio.sleep(backoff)
                 backoff = min(backoff * 2, 30.0)
             except asyncio.CancelledError:
                 raise
             except Exception as e:
-                logger.exception(f"WS 会话异常：{e}；{backoff:.1f}s 后重连")
+                logger.exception(f"WS session error: {e}; reconnecting in {backoff:.1f}s")
                 await asyncio.sleep(backoff)
                 backoff = min(backoff * 2, 30.0)
     finally:

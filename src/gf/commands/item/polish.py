@@ -14,7 +14,7 @@ _VERSION = "2.0"
 @command(
     namespace="item",
     name="polish",
-    description="擦亮在售商品（消耗当日擦亮额度）",
+    description="Polish an on-sale item (uses that day's polish quota)",
     strategy=Strategy.COOKIE,
     columns=["item_id", "changed", "ok", "message"],
     write=True,
@@ -28,7 +28,7 @@ def polish(item_id: str, *, dry_run: bool = False) -> dict[str, Any]:
     and returns the payload it would use.
     """
     if not isinstance(item_id, str) or not item_id.isascii() or not item_id.isdigit():
-        raise GoofishError("商品 ID 必须为非空 ASCII 数字")
+        raise GoofishError("Item ID must be a non-empty ASCII number")
     payload = {"itemId": item_id}
     if dry_run:
         return {
@@ -37,7 +37,7 @@ def polish(item_id: str, *, dry_run: bool = False) -> dict[str, Any]:
             "request": {"api": _API, "version": _VERSION, "data": payload},
             "changed": {},
             "ok": None,
-            "message": "dry-run：未发送任何请求；真实执行时检查在售状态",
+            "message": "dry-run: no request sent; a real run checks that the item is on sale",
         }
     session = Session.load()
     detail_raw = call(
@@ -51,7 +51,10 @@ def polish(item_id: str, *, dry_run: bool = False) -> dict[str, Any]:
     status = detail.get("itemStatus") if isinstance(detail, dict) else None
     item_status = str(status).strip() if status is not None else ""
     if item_status != "0":
-        raise GoofishError(f"商品不是在售状态（itemStatus={item_status or '缺失'}），拒绝擦亮")
+        raise GoofishError(
+            f"Item is not on sale (itemStatus={item_status or 'missing'}); "
+            "refusing to polish"
+        )
     with write_operation(session, "item.write"):
         raw = call(session, api=_API, data=payload, version=_VERSION)
     ret = raw.get("ret") or []

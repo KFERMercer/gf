@@ -15,7 +15,7 @@ from gf.core.ws import list_user_messages
 @command(
     namespace="message",
     name="history",
-    description="拉取指定 cid 会话的历史消息（翻页到底）",
+    description="Fetch history for a cid conversation, paging to the end",
     strategy=Strategy.COOKIE,
     columns=["created_at", "message_id", "send_user_id", "send_user_name", "message"],
 )

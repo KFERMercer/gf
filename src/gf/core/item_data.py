@@ -69,10 +69,10 @@ def normalize_item(
     item = data.get("itemDO") or {}
     seller = data.get("sellerDO") or {}
     if not isinstance(item, dict) or not item.get("itemId"):
-        raise GoofishError("商品响应缺少 itemDO/itemId，不能确认详情")
+        raise GoofishError("Item response is missing itemDO/itemId; details cannot be confirmed")
     item_id = str(item["itemId"])
     if item_id != str(requested_id):
-        raise GoofishError("商品响应身份与请求不一致")
+        raise GoofishError("Item response identity does not match the request")
     labels = item.get("itemLabelExtList") or []
     properties = {
         str(label.get("propertyText")): label.get("text")

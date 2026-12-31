@@ -104,5 +104,5 @@ auth status → search items (自家核心词) → item view → item get
 | `FAIL_SYS_TOKEN_EXOIRED` | `_m_h5_tk` 过期，TTL 10 分钟 | 自动刷 token，Agent 不用干预 |
 | `FAIL_SYS_SESSION_EXPIRED` | `cookie2` 失效 | 自动点 passport 的“快速进入”。失败则提示用户 `gf auth login --qr` |
 | `FAIL_SYS_ILLEGAL_ACCESS` | 风控拒绝 | 不要连续重试，会加深风控。按 `references/x5sec-recovery.md` 处理：让用户从浏览器重导 cookie，或停手 2 到 6 小时 |
-| `RATE_LIMITED` | 本机写预算用尽 | 等下一分钟 |
-| `GUARD_TRIPPED` | 本地熔断，连续触发风控 | `gf auth reset-guard`，再从浏览器重导 cookie |
+| `RateLimitedError` | 本机写预算用尽 | 等下一分钟 |
+| `RiskControlError`（`circuit breaker`） | 本地熔断，连续触发风控 | `gf auth reset-guard`，再从浏览器重导 cookie |

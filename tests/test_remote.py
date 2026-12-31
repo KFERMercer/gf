@@ -101,11 +101,11 @@ async def test_restart_restores_lost_cookies_without_rolling_back_newer_ones(des
 
 async def test_remote_refuses_mismatched_accounts_and_concurrent_use(desktop):
     async with remote_browser.remote_page():
-        with pytest.raises(GoofishError, match="另一个任务"):
+        with pytest.raises(GoofishError, match="another task"):
             async with remote_browser.remote_page():
                 pass
     desktop[:] = login("b")
-    with pytest.raises(AuthRequiredError, match="账号"):
+    with pytest.raises(AuthRequiredError, match="account"):
         async with remote_browser.remote_page():
             pass
 
@@ -116,7 +116,7 @@ async def test_remote_mode_requires_a_cdp_address_without_local_fallback(monkeyp
 
     monkeypatch.setattr(browser, "local_context", local)
     monkeypatch.setenv("GOOFISH_BROWSER", "remote:127.0.0.1")
-    with pytest.raises(BrowserBackendError, match="无效"):
+    with pytest.raises(BrowserBackendError, match="Invalid"):
         async with goofish_page(cookies={}):
             pass
 
@@ -139,7 +139,7 @@ def test_remote_endpoint_accepts_host_port_and_mode_shorthand(monkeypatch):
     assert remote_browser.resolve_endpoint("https://[::1]:9222/") == "https://[::1]:9222"
     monkeypatch.setenv("GOOFISH_BROWSER", "remote:10.0.0.3:9222")
     assert remote_browser.resolve_endpoint() == "http://10.0.0.3:9222"
-    with pytest.raises(BrowserBackendError, match="无效"):
+    with pytest.raises(BrowserBackendError, match="Invalid"):
         remote_browser.resolve_endpoint("127.0.0.1")
 
 

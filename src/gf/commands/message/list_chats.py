@@ -212,7 +212,10 @@ async def _snapshot(
 @command(
     namespace="message",
     name="list-chats",
-    description="会话列表：HTTP + 默认短时 WS 发现，最近消息补齐并按活动时间倒序",
+    description=(
+        "List conversations: HTTP plus a short WS discovery by default, fill in "
+        "recent messages, and sort by newest activity time"
+    ),
     strategy=Strategy.COOKIE,
     columns=[
         "session_id",
@@ -244,7 +247,9 @@ def list_chats(
         or timeout <= 0
         or not math.isfinite(timeout)
     ):
-        raise GoofishError("fetch-num 和 timeout 必须大于 0，watch-secs 不得为负")
+        raise GoofishError(
+            "fetch-num and timeout must be greater than 0; watch-secs must not be negative"
+        )
     session = Session.load()
     try:
         raw = call(
@@ -255,7 +260,9 @@ def list_chats(
             spm_cnt="a21ybx.im.0.0",
         )
     except OSError as exc:
-        raise GoofishError(f"HTTP 会话基线连接失败：{type(exc).__name__}") from None
+        raise GoofishError(
+            f"HTTP session baseline connection failed: {type(exc).__name__}"
+        ) from None
     data = raw.get("data") or {}
     baseline = [_parse_session(item, session.unb) for item in data.get("sessions") or []]
     rows, discovered, errors = asyncio.run(
@@ -275,7 +282,9 @@ def list_chats(
         "from_watch": discovered,
         "ws_enabled": watch_secs != 0,
         "enumeration_complete": False,
-        "enumeration_note": "HTTP 与短时 WS 是有界会话发现，不能保证覆盖所有历史会话",
+        "enumeration_note": (
+            "Discovery uses HTTP and a short WS window; it may miss older conversations"
+        ),
         "metadata_complete": not fast
         and not errors
         and all(r["metadata_status"] not in ("pending", "partial", "stale") for r in rows),

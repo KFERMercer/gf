@@ -323,24 +323,33 @@ def _raise_for_failed_page(payload: dict[str, Any]) -> None:
     """
     items = payload.get("items") or []
     if payload.get("schema_unknown"):
-        raise GoofishError("未观察到可确认的搜索响应结构，不能把推荐卡片当搜索命中")
+        raise GoofishError(
+            "No confirmed search response structure was observed; recommendation "
+            "cards cannot be treated as search hits"
+        )
     if (
         payload.get("response_error")
         and not payload.get("requiresAuth")
         and not payload.get("blocked")
     ):
-        raise GoofishError("搜索服务拒绝请求")
+        raise GoofishError("Search service rejected the request")
 
     # The requiresAuth regex also matches text in the page footer. Treat auth as
     # failed only when there are no cards and the auth keyword matched.
     if not items and payload.get("requiresAuth"):
-        raise AuthRequiredError("www.goofish.com 搜索结果页要求登录，cookies 可能失效")
+        raise AuthRequiredError(
+            "The www.goofish.com search results page requires login; cookies may be invalid"
+        )
     if not items and payload.get("blocked"):
-        raise GoofishError("搜索页返回验证码/安全验证（触发风控），稍后重试或换账号")
+        raise GoofishError(
+            "Search page returned a CAPTCHA or security check (risk control); "
+            "retry later or use another account"
+        )
     if not items and not payload.get("empty"):
         preview = (payload.get("bodyPreview") or "")[:200]
         raise GoofishError(
-            f"未在搜索页上解析到任何卡片，可能 DOM 结构已变。页面文案预览：{preview!r}"
+            f"No cards were parsed from the search page; the DOM may have changed. "
+            f"Page text preview: {preview!r}"
         )
 
 
@@ -496,7 +505,7 @@ async def _run(query: str, limit: int, pages: int) -> dict[str, Any]:
             await auto_scroll(page, times=2)
             raw = await _extract_page(page)
             if not isinstance(raw, dict):
-                raise GoofishError("搜索页返回结构非预期")
+                raise GoofishError("Search page returned an unexpected structure")
             payload = raw
             if not _should_retry(raw):
                 break
@@ -561,14 +570,18 @@ async def _run(query: str, limit: int, pages: int) -> dict[str, Any]:
             if error["error_type"] == "blocked"
             else 1
         )
-        raise PartialResultError("搜索未完成，已保留部分结果", result, error, exit_code=code)
+        raise PartialResultError(
+            "Search did not finish; partial results are kept", result, error, exit_code=code
+        )
     return result
 
 
 @command(
     namespace="search",
     name="items",
-    description="搜索闲鱼商品（浏览器路径，抗风控；--pages 跨页抓取）",
+    description=(
+        "Search Goofish items in the browser and fetch multiple pages with --pages"
+    ),
     strategy=Strategy.COOKIE,
     columns=["rank", "item_id", "title", "price", "condition", "brand", "location", "badge", "url"],
 )

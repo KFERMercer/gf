@@ -89,7 +89,7 @@ def call(
 
     token = session.h5_token
     if not token:
-        raise AuthRequiredError("_m_h5_tk 缺失，请重新登录并导出 cookie")
+        raise AuthRequiredError("_m_h5_tk is missing; log in again and export cookies")
     sign = generate_sign(t_ms, token, data_val)
 
     params = {
@@ -126,13 +126,13 @@ def call(
     # still apply.
     has_ret = isinstance(raw, dict) and isinstance(raw.get("ret"), list) and bool(raw["ret"])
     if resp.status_code != 200 and not has_ret:
-        raise GoofishError(f"[{api}] 网关返回 HTTP {resp.status_code}")
+        raise GoofishError(f"[{api}] gateway returned HTTP {resp.status_code}")
     if not isinstance(raw, dict):
-        raise GoofishError(f"[{api}] 响应不是有效的 JSON 对象")
+        raise GoofishError(f"[{api}] response is not a valid JSON object")
     try:
         _classify_error(raw, api)
         if resp.status_code != 200:
-            raise GoofishError(f"[{api}] 网关返回 HTTP {resp.status_code}", raw=raw)
+            raise GoofishError(f"[{api}] gateway returned HTTP {resp.status_code}", raw=raw)
     except AuthRequiredError as e:
         # Both the token layer (expired _m_h5_tk) and the session layer (invalid
         # cookie2/sgcookie) recover through a Playwright visit to the Goofish
@@ -145,7 +145,7 @@ def call(
 
         if not is_enabled():
             raise
-        logger.info(f"[{api}] 检测到登录态失效，尝试 Playwright 免密登录刷新 cookie…")
+        logger.info(f"[{api}] login state expired; refreshing cookies via password-free login")
         if not refresh_cookies_via_browser(session):
             raise
         # Retry once after a successful refresh, with recursive refresh disabled
@@ -187,10 +187,12 @@ def _is_recoverable_auth_error(e: AuthRequiredError) -> bool:
 def _classify_error(raw: dict[str, Any], api: str) -> None:
     """Raise the error that matches the ret field. Only explicit SUCCESS passes."""
     if not isinstance(raw, dict):
-        raise GoofishError(f"[{api}] 响应格式无效（非 JSON 对象）")
+        raise GoofishError(f"[{api}] invalid response format (not a JSON object)")
     ret = raw.get("ret")
     if not isinstance(ret, list) or not ret or not all(isinstance(v, str) and v for v in ret):
-        raise GoofishError(f"[{api}] 响应缺少明确的业务状态（ret={ret!r}）", raw=raw)
+        raise GoofishError(
+            f"[{api}] response has no explicit business status (ret={ret!r})", raw=raw
+        )
     if all(v.partition("::")[0] == "SUCCESS" for v in ret):
         return
     ret_str = " | ".join(ret)
@@ -198,14 +200,14 @@ def _classify_error(raw: dict[str, Any], api: str) -> None:
     for kw in _RISK_KEYWORDS:
         if kw in ret_str:
             raise RiskControlError(
-                f"[{api}] 触发风控：{ret_str}",
+                f"[{api}] risk control triggered: {ret_str}",
                 raw=raw,
             )
     for kw in _AUTH_KEYWORDS:
         if kw in ret_str:
-            raise AuthRequiredError(f"[{api}] 登录态失效：{ret_str}", raw=raw)
+            raise AuthRequiredError(f"[{api}] login state expired: {ret_str}", raw=raw)
     if "ILLEGAL_REQUEST" in ret_str or "sign" in ret_str.lower():
-        raise SignError(f"[{api}] 签名错误：{ret_str}", raw=raw)
+        raise SignError(f"[{api}] signature error: {ret_str}", raw=raw)
     if "NOT_FOUND" in ret_str or "不存在" in ret_str:
-        raise NotFoundError(f"[{api}] 未找到：{ret_str}", raw=raw)
-    raise GoofishError(f"[{api}] 调用失败：{ret_str}", raw=raw)
+        raise NotFoundError(f"[{api}] not found: {ret_str}", raw=raw)
+    raise GoofishError(f"[{api}] call failed: {ret_str}", raw=raw)

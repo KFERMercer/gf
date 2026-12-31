@@ -30,7 +30,10 @@ from gf.core.write_operation import write_operation
 @command(
     namespace="item",
     name="publish",
-    description="发布商品（自动识别类目 + 默认地址），价格单位元",
+    description=(
+        "Publish an item (auto-detects the category and uses the default address); "
+        "price is in yuan"
+    ),
     strategy=Strategy.COOKIE,
     columns=["item_id", "title", "price", "cat_name", "ok"],
     write=True,
@@ -51,7 +54,10 @@ def publish(
     location_json: str = "",
     attr: Annotated[
         list[str] | None,
-        typer.Option(help="重复 --attr 品牌=雅浚 或 propertyId:valueId；名称用 category-json 解析"),
+        typer.Option(
+            help="Repeat --attr <name>=<value> or propertyId:valueId; "
+            "names come from category-json"
+        ),
     ] = None,
     dry_run: bool = False,
 ) -> dict[str, Any]:
@@ -65,7 +71,7 @@ def publish(
     """
     # Reject deterministic input errors before any upload or publish submission.
     if not title.strip() or not desc.strip():
-        raise GoofishError("标题和描述不能为空")
+        raise GoofishError("Title and description must not be empty")
     validate_title(title)
     parse_attrs(attr)
     _money(price)
@@ -77,13 +83,13 @@ def publish(
         cat = json.loads(category_json) if category_json else None
         loc = json.loads(location_json) if location_json else None
     except ValueError:
-        raise GoofishError("图片、类目或地址 JSON 格式无效") from None
+        raise GoofishError("Invalid JSON for images, category, or address") from None
     if not isinstance(prepared, list):
-        raise GoofishError("images-json 必须是上传图片收据数组")
+        raise GoofishError("images-json must be an array of uploaded image receipts")
     infos = [validate_image_receipt(value) for value in prepared]
     paths = [validate_image_path(path) for path in images or []]
     if not 1 <= len(infos) + len(paths) <= 9:
-        raise GoofishError("发布必须有 1–9 张图片，可使用本地文件或上传收据")
+        raise GoofishError("Publish requires 1 to 9 images, as local files or upload receipts")
     if isinstance(cat, dict):
         cat = unwrap_recommendation(cat)
     if cat is not None:
@@ -153,11 +159,12 @@ def publish(
             else "not_submitted"
         )
         message = (
-            "发布结果未知；先核对自己的商品列表，勿自动重复发布"
+            "Publish result is unknown; check your item list and do not retry automatically"
             if unknown
             else str(exc)
             if isinstance(exc, GoofishError)
-            else "发布准备响应结构或连接失败，未提交商品"
+            else "Publish preparation failed on a response structure or "
+            "connection error; the item was not submitted"
         )
         progress = {
             "images": infos,
@@ -189,13 +196,13 @@ def _money(value: float) -> str:
     try:
         amount = Decimal(str(value))
     except InvalidOperation:
-        raise GoofishError("金额必须是有效数字") from None
+        raise GoofishError("Amount must be a number") from None
     try:
         valid = amount.is_finite() and amount >= 0 and amount == amount.quantize(Decimal("0.01"))
     except InvalidOperation:
         valid = False
     if not valid:
-        raise GoofishError("金额必须非负且最多两位小数")
+        raise GoofishError("Amount must be non-negative with at most two decimal places")
     return str(int(amount * 100))
 
 
@@ -206,12 +213,12 @@ def _category(value: Any) -> None:
     if not isinstance(value, dict) or any(
         not value.get(k) for k in ("cat_id", "cat_name", "channel_cat_id")
     ):
-        raise GoofishError("已确认类目必须包含 cat_id/cat_name/channel_cat_id")
+        raise GoofishError("Confirmed category must include cat_id/cat_name/channel_cat_id")
 
 
 def _address(value: Any) -> dict:
     if not isinstance(value, dict):
-        raise GoofishError("发布地址必须是 location default 的 DTO")
+        raise GoofishError("Publishing address must be a location default DTO")
     selected = value.get("selected")
     if selected is None:
         addresses = value.get("all") or []
@@ -225,7 +232,7 @@ def _address(value: Any) -> dict:
             None,
         )
     if not isinstance(selected, dict) or not selected.get("divisionId"):
-        raise GoofishError("未确认发布地址，请提供 location-json")
+        raise GoofishError("No publishing address was confirmed; pass location-json")
     return selected
 
 

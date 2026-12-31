@@ -7,7 +7,7 @@ from gf.core.guard import reset
 @command(
     namespace="auth",
     name="reset-guard",
-    description="手动解除风控熔断状态",
+    description="Clear the risk-control circuit breaker by hand",
     strategy=Strategy.PUBLIC,
     columns=["ok"],
 )

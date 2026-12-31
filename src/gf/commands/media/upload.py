@@ -69,10 +69,12 @@ def validate_image_path(path: str) -> Path:
     """
     source = Path(path).expanduser()
     if not source.is_file() or source.stat().st_size == 0:
-        raise GoofishError("图片文件不存在或为空")
+        raise GoofishError("Image file does not exist or is empty")
     mime = mimetypes.guess_type(str(source))[0]
     if not mime or not mime.startswith("image/"):
-        raise GoofishError("无法识别图片格式，请使用有正确扩展名的图片")
+        raise GoofishError(
+            "Cannot recognize the image format; use an image with the correct extension"
+        )
     return source
 
 
@@ -83,7 +85,7 @@ def validate_image_receipt(value: Any) -> dict[str, Any]:
     `width` and `height` as positive ints.
     """
     if not isinstance(value, dict):
-        raise GoofishError("已上传图片必须包含 url、width、height")
+        raise GoofishError("An uploaded image receipt must include url, width, and height")
     url = value.get("url")
     parsed = urlsplit(url) if isinstance(url, str) else None
     host = parsed.hostname if parsed else ""
@@ -99,7 +101,7 @@ def validate_image_receipt(value: Any) -> dict[str, Any]:
             or host.endswith(".goofish.com")
         )
     ):
-        raise GoofishError("图片 URL 必须是闲鱼上传返回的 HTTPS CDN 地址")
+        raise GoofishError("Image URL must be the HTTPS CDN address returned by Goofish upload")
     dimensions = []
     for key in ("width", "height"):
         v = value.get(key)
@@ -109,7 +111,7 @@ def validate_image_receipt(value: Any) -> dict[str, Any]:
             or not str(v).isdigit()
             or int(v) <= 0
         ):
-            raise GoofishError("图片宽高必须是正整数")
+            raise GoofishError("Image width and height must be positive integers")
         dimensions.append(int(v))
     return {"url": url, "width": dimensions[0], "height": dimensions[1]}
 
@@ -117,7 +119,10 @@ def validate_image_receipt(value: Any) -> dict[str, Any]:
 @command(
     namespace="media",
     name="upload",
-    description="上传图片，独立媒体预算，返回可复用图片收据",
+    description=(
+        "Upload an image under the separate media budget and return a reusable "
+        "image receipt"
+    ),
     strategy=Strategy.COOKIE,
     columns=["url", "width", "height", "size"],
     write=True,
@@ -154,22 +159,27 @@ def upload(path: str) -> dict[str, Any]:
             resp.raise_for_status()
             raw = resp.json()
             if not isinstance(raw, dict):
-                raise GoofishError("上传响应结构无效；未确认成功")
+                raise GoofishError(
+                    "Upload response has an invalid structure; success not confirmed"
+                )
             if raw.get("success") is not True:
                 marker = str(raw.get("status", ""))
                 if any(k in marker for k in ("RGV587", "USER_VALIDATE", "ILLEGAL_ACCESS")):
-                    raise RiskControlError("图片上传被平台风控拒绝")
-                raise GoofishError("图片上传未被服务端确认成功")
+                    raise RiskControlError("Platform risk control rejected the image upload")
+                raise GoofishError("The server did not confirm a successful image upload")
             obj = raw.get("object") or {}
             if not isinstance(obj, dict):
-                raise GoofishError("上传响应缺少图片对象")
+                raise GoofishError("Upload response is missing the image object")
             try:
                 width, height = map(int, str(obj.get("pix", "")).split("x"))
             except (ValueError, TypeError):
-                raise GoofishError("上传响应缺少有效图片尺寸") from None
+                raise GoofishError("Upload response is missing valid image dimensions") from None
             receipt = validate_image_receipt(
                 {"url": obj.get("url"), "width": width, "height": height}
             )
     except (OSError, ValueError):
-        raise GoofishError("图片上传连接或响应失败；未确认成功，不自动重传") from None
+        raise GoofishError(
+            "Image upload failed to connect or read the response; success not confirmed, "
+            "and the command does not retry"
+        ) from None
     return {**receipt, "size": obj.get("size")}

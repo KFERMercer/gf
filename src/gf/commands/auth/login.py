@@ -37,7 +37,8 @@ from gf.core.session import (
     namespace="auth",
     name="login",
     description=(
-        "导入登录态（默认从本机浏览器 auto-detect；支持 Chrome/Edge/Brave/Safari/Firefox 等）"
+        "Import login state (auto-detects a local browser by default; supports Chrome, "
+        "Edge, Brave, Safari, Firefox, and others)"
     ),
     strategy=Strategy.PUBLIC,
     columns=["source", "path", "unb", "tracknick", "cookies_count"],
@@ -63,7 +64,8 @@ def login(
         # rejected.
         if source is not None or raw or browser != "auto":
             raise ValueError(
-                "--qr 不能与 <source> / --raw / --browser 同时使用（QR 走独立的 Playwright 浏览器）"
+                "--qr cannot be combined with <source>, --raw, or --browser; "
+                "QR login uses a separate Playwright browser"
             )
 
         # Keep qr_timeout=None so core.qr_login uses its env and default fallback.
@@ -77,7 +79,8 @@ def login(
             # --raw requires a cookie string. Fail instead of auto-detecting the
             # browser and silently swallowing --raw.
             raise ValueError(
-                "--raw 需要配合 cookie 字符串使用，如：gf auth login 'unb=...; _m_h5_tk=...' --raw"
+                "--raw requires a cookie string, for example: "
+                "gf auth login 'unb=...; _m_h5_tk=...' --raw"
             )
         records, source_label = _pull_from_browser(browser)
     elif raw:
@@ -91,7 +94,8 @@ def login(
     flat = _records_to_flat(records)
     if "unb" not in flat or "_m_h5_tk" not in flat:
         raise AuthRequiredError(
-            "cookie 缺失关键字段 unb / _m_h5_tk。请先在浏览器里登录 https://www.goofish.com 再试。"
+            "Cookies are missing the required unb / _m_h5_tk fields. "
+            "Log in to https://www.goofish.com in a browser and retry."
         )
 
     write_cookies_json(target, records)
@@ -118,12 +122,12 @@ def _pull_from_browser(browser: str) -> tuple[list[CookieRecord], str]:
     except BrowserCookieError as e:
         supported = ", ".join(available_browsers())
         raise AuthRequiredError(
-            f"浏览器登录态导入失败：{e}\n"
-            f"兜底方案：\n"
-            f"  1. 确认已在任一浏览器里登录 https://www.goofish.com 后重试\n"
-            f"  2. 指定具体浏览器：`gf auth login --browser edge`（支持：{supported}）\n"
-            f"  3. 手动导出 JSON：`gf auth login ~/Downloads/cookies.json`\n"
-            f"  4. 粘 cookie 字符串：`gf auth login 'unb=...; _m_h5_tk=...' --raw`"
+            f"Failed to import login state from the browser: {e}\n"
+            f"Fallback:\n"
+            f"  1. Log in to https://www.goofish.com in any browser and retry\n"
+            f"  2. Pick a browser: `gf auth login --browser edge` (supported: {supported})\n"
+            f"  3. Export JSON by hand: `gf auth login ~/Downloads/cookies.json`\n"
+            f"  4. Paste a cookie string: `gf auth login 'unb=...; _m_h5_tk=...' --raw`"
         ) from e
 
 
@@ -154,4 +158,4 @@ def _parse_json(text: str) -> list[CookieRecord]:
         ]
     if isinstance(data, dict):
         return _coerce_records(data)
-    raise AuthRequiredError("cookie JSON 格式不识别（需 list 或 dict）")
+    raise AuthRequiredError("Unrecognized cookie JSON format; expected a list or dict")

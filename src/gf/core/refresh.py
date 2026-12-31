@@ -72,7 +72,7 @@ async def _try_quick_enter(page: Any) -> bool:
         return True
     frame = await iframe_el.content_frame()
     if not frame:
-        logger.debug("[refresh] alibaba-login-box iframe content_frame 未就绪")
+        logger.debug("[refresh] alibaba-login-box iframe content frame is not ready")
         return False
     try:
         # Set a short timeout. The Playwright default of 30s would stall the refresh.
@@ -81,11 +81,14 @@ async def _try_quick_enter(page: Any) -> bool:
         # Give the Vue or React components inside the iframe time to mount.
         await page.wait_for_timeout(800)
         await frame.get_by_text("快速进入", exact=True).first.click(timeout=5000)
-        logger.info("[refresh] 点击 passport '快速进入' 免密登录")
+        logger.info("[refresh] clicked the passport password-free login")
         await page.wait_for_selector("#alibaba-login-box", state="hidden", timeout=10000)
         return True
     except Exception as e:
-        logger.warning(f"[refresh] '快速进入'不可用（浏览器免密记忆可能已失效）：{e}")
+        logger.warning(
+            f"[refresh] passport password-free login is unavailable "
+            f"(login memory may have expired): {e}"
+        )
         return False
 
 
@@ -115,7 +118,7 @@ async def _refresh_async(inject: list[dict[str, str]]) -> list[dict[str, str]]:
             await page.goto(AUTH_PROBE_URL, wait_until="domcontentloaded", timeout=15000)
             await page.wait_for_timeout(1500)
         except Exception as e:
-            logger.debug(f"[refresh] goto {AUTH_PROBE_URL} 异常（忽略）：{e}")
+            logger.debug(f"[refresh] goto {AUTH_PROBE_URL} failed (ignored): {e}")
 
         # Playwright returns records with domains, which the caller consumes as is.
         return [c for c in await page.context.cookies() if c.get("name") and c.get("value")]
@@ -172,18 +175,21 @@ def refresh_cookies_via_browser(session: Session, *, persist: bool = True) -> bo
     except (BrowserDisplayError, BrowserNotFoundError) as e:
         # Keep exit code 77 for an invalid login state, and add an actionable
         # hint about installing Xvfb or configuring a browser.
-        raise AuthRequiredError(f"登录态失效，且无法自动刷新：{e}") from e
+        raise AuthRequiredError(
+            f"Login state expired and could not be refreshed automatically: {e}"
+        ) from e
     # Launch failure, missing Chrome, and timeout all land here.
     except Exception as e:
-        logger.warning(f"用 Playwright 刷 cookie 失败：{e}")
+        logger.warning(f"Playwright cookie refresh failed: {e}")
         return False
 
     flat = _records_to_flat(fresh_records)
     missing = [k for k in _REQUIRED_FRESH_COOKIES if k not in flat]
     if missing:
         logger.warning(
-            f"刷 cookie 后仍缺关键字段 {missing}（可能'快速进入'未成功或 session 未下发），"
-            f"跳过合并（拿到 {len(flat)} 个 cookie）"
+            f"Cookie refresh still lacks required fields {missing} (the password-free login "
+            f"may have failed or the session was not issued); skipping the merge "
+            f"({len(flat)} cookies kept)"
         )
         return False
 
@@ -205,17 +211,19 @@ def refresh_cookies_via_browser(session: Session, *, persist: bool = True) -> bo
             wrote = save_cookies_if_unchanged(path, merged, expected_digest)
             if wrote:
                 session.cookie_digest = _read_cookie_digest(path)
-                logger.info(f"cookie 已刷新并写回 {path}")
+                logger.info(f"Cookies refreshed and written back to {path}")
             else:
                 # Another process wrote a newer login state during the refresh.
                 # Do not overwrite it with the old snapshot; load the winner.
-                logger.info(f"检测到 {path} 在刷新期间已被更新，保留磁盘新快照")
+                logger.info(
+                    f"{path} was updated during the refresh; keeping the newer on-disk snapshot"
+                )
                 with contextlib.suppress(Exception):
                     winner_records, winner_digest = _load_cookies_with_digest(path)
                     winner_flat = _records_to_flat(winner_records)
                     if winner_flat.get("unb") == session.unb and winner_flat.get("_m_h5_tk"):
                         session.apply_cookie_records(winner_records, digest=winner_digest)
         except OSError as e:
-            logger.debug(f"写回 cookies.json 失败（内存里仍生效）：{e}")
+            logger.debug(f"Writing cookies.json failed (the in-memory state still applies): {e}")
 
     return True

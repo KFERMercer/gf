@@ -80,13 +80,15 @@ async def _wait_for_qr(page: Any, timeout_ms: int = 15000) -> bool:
     """
     frame = await _find_passport_frame(page)
     if not frame:
-        logger.warning("[qr] 未检测到 passport iframe（登录页结构可能又变了）")
+        logger.warning(
+            "[qr] passport iframe not found (the login page structure may have changed again)"
+        )
         return False
     try:
         await frame.wait_for_selector(".qrcode-login", timeout=timeout_ms)
         return True
     except Exception as e:
-        logger.warning(f"[qr] QR 扫码区未渲染：{e}")
+        logger.warning(f"[qr] QR code area did not render: {e}")
         return False
 
 
@@ -135,7 +137,9 @@ async def _login_via_qr_async(timeout: int) -> list[CookieRecord]:
                 if not await _wait_for_qr(page):
                     return []
 
-            logger.info(f"[qr] 请用手机闲鱼 App 扫码登录（{timeout}s 超时）")
+            logger.info(
+                f"[qr] scan the QR code with the Goofish app to log in ({timeout}s timeout)"
+            )
 
             # The timeout covers only the scan stage. The passport iframe takes about 40s
             # to mount, so counting page load in the deadline would eat most of it.
@@ -150,7 +154,7 @@ async def _login_via_qr_async(timeout: int) -> list[CookieRecord]:
                     or flat.get("cookie2") != initial.get("cookie2")
                 )
                 if _has_all_login_cookies(cookies_list) and confirmed:
-                    logger.info("[qr] 登录已确认，session cookies 已下发")
+                    logger.info("[qr] login confirmed; session cookies issued")
                     return [
                         {
                             "name": c["name"],
@@ -169,7 +173,7 @@ async def _login_via_qr_async(timeout: int) -> list[CookieRecord]:
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
 
-        logger.warning(f"[qr] {timeout}s 超时未登录成功")
+        logger.warning(f"[qr] login did not complete within {timeout}s")
         return []
 
 
@@ -187,7 +191,10 @@ def _resolve_timeout(timeout: int | None) -> int:
     try:
         return int(raw)
     except ValueError:
-        logger.warning(f"GOOFISH_QR_TIMEOUT={raw!r} 不是整数，回退默认 {_DEFAULT_QR_TIMEOUT}s")
+        logger.warning(
+            f"GOOFISH_QR_TIMEOUT={raw!r} is not an integer; "
+            f"using the default {_DEFAULT_QR_TIMEOUT}s"
+        )
         return _DEFAULT_QR_TIMEOUT
 
 
@@ -206,7 +213,7 @@ def login_via_qr(*, timeout: int | None = None, persist: bool = True) -> list[Co
         raise
     # A browser that fails to start and similar failures all land here.
     except Exception as e:
-        logger.warning(f"QR 扫码登录失败：{e}")
+        logger.warning(f"QR login failed: {e}")
         return []
 
     if not records:
@@ -216,8 +223,8 @@ def login_via_qr(*, timeout: int | None = None, persist: bool = True) -> list[Co
         path = resolve_cookie_path()
         try:
             write_cookies_json(path, records)
-            logger.info(f"cookie 已写回 {path}")
+            logger.info(f"Cookies written back to {path}")
         except OSError as e:
-            logger.warning(f"写回 cookies.json 失败（内存里仍生效）：{e}")
+            logger.warning(f"Writing cookies.json failed (the in-memory state still applies): {e}")
 
     return records

@@ -36,33 +36,34 @@ def _decode_response(text: str, item_id: str) -> dict:
     if not text.lstrip().startswith("{"):
         match = re.fullmatch(r"\s*[\w.$]+\s*\((.*)\)\s*;?\s*", text, re.S)
         if not match:
-            raise GoofishError("详情响应不是可确认的 JSON/JSONP")
+            raise GoofishError("Detail response is not recognizable JSON or JSONP")
         text = match[1]
     try:
         raw = json.loads(text)
     except ValueError as exc:
-        raise GoofishError("详情响应无法解析") from exc
+        raise GoofishError("Detail response cannot be parsed") from exc
     if not isinstance(raw, dict) or not isinstance(raw.get("ret"), list) or not raw["ret"]:
-        raise GoofishError("详情响应缺少明确的业务状态")
+        raise GoofishError("Detail response has no explicit business status")
     if not all(isinstance(value, str) for value in raw["ret"]):
-        raise GoofishError("详情响应业务状态格式无效")
+        raise GoofishError("Detail response has an invalid business status format")
     try:
         _classify_error(raw, "mtop.taobao.idle.pc.detail")
     except RiskControlError as exc:
         raise RiskControlError(
-            "闲鱼详情需要人工验证；请在浏览器完成验证后重试，不会自动绕过或重发请求",
+            "Goofish item details require manual verification; complete it in the "
+            "browser and retry. The command does not bypass verification or resend the request.",
             raw=raw,
         ) from exc
     if any(value.partition("::")[0] != "SUCCESS" for value in raw["ret"]):
-        raise GoofishError("详情响应不是明确成功状态")
+        raise GoofishError("Detail response is not an explicit success")
     data = raw.get("data")
     if not isinstance(data, dict) or not isinstance(data.get("itemDO"), dict):
-        raise GoofishError("详情响应缺少商品数据")
+        raise GoofishError("Detail response is missing item data")
     if data.get("sellerDO") is not None and not isinstance(data["sellerDO"], dict):
-        raise GoofishError("详情响应卖家数据格式无效")
+        raise GoofishError("Detail response has an invalid seller data format")
     for field in ("itemLabelExtList", "imageInfos"):
         if data["itemDO"].get(field) is not None and not isinstance(data["itemDO"][field], list):
-            raise GoofishError(f"详情响应 {field} 格式无效")
+            raise GoofishError(f"Detail response has an invalid {field} format")
     normalize_item(raw, item_id)
     return raw
 
@@ -87,7 +88,9 @@ class ItemResponse:
         self.request_handler = self._request
         self.response_handler = self._schedule
         self.failure_handler = self._failed
-        self.close_handler = lambda: self.results.put_nowait(GoofishError("商品详情页已关闭"))
+        self.close_handler = lambda: self.results.put_nowait(
+            GoofishError("Item detail page was closed")
+        )
         page.on("request", self.request_handler)
         page.on("response", self.response_handler)
         page.on("requestfailed", self.failure_handler)
@@ -110,14 +113,16 @@ class ItemResponse:
 
     async def _capture(self, response) -> None:
         if response.status != 200:
-            self.results.put_nowait(GoofishError(f"详情服务返回 HTTP {response.status}"))
+            self.results.put_nowait(GoofishError(f"Detail service returned HTTP {response.status}"))
             return
         # Navigation can cancel the response body read. Wait only for a later natural
         # response; never send a replacement request.
         try:
             text = await response.text()
         except PlaywrightError:
-            self.last_error = GoofishError("详情响应读取中断，未收到后续成功响应")
+            self.last_error = GoofishError(
+                "Detail response read was interrupted; no later success response arrived"
+            )
             return
         try:
             result: dict | GoofishError = _decode_response(text, self.item_id)
@@ -126,7 +131,9 @@ class ItemResponse:
             if ret and all(value.partition("::")[0] in _TOKEN_REFRESH_CODES for value in ret):
                 # The SDK refreshes the token and retries on its own; this intermediate
                 # state does not mean the user session has expired.
-                self.last_error = AuthRequiredError("页面令牌刷新未完成", raw=exc.raw)
+                self.last_error = AuthRequiredError(
+                    "Page token refresh did not complete", raw=exc.raw
+                )
                 return
             result = exc
         self.results.put_nowait(result)
@@ -149,7 +156,8 @@ class ItemResponse:
                 if self.last_error is not None:
                     raise self.last_error from exc
                 raise GoofishError(
-                    "等待超时，未收到目标商品的成功详情响应；请检查网络及页面是否需要登录或人工验证"
+                    "Timed out waiting for a successful detail response for the target item. "
+                    "Check the network and whether the page needs login or manual verification."
                 ) from exc
             if isinstance(result, GoofishError):
                 if allow_verification and isinstance(result, RiskControlError):
@@ -177,7 +185,7 @@ async def read_item_page(page, item_id: str, *, timeout: float = 20) -> dict:
     Replacing the page context does not interrupt response observation.
     """
     if not math.isfinite(timeout) or timeout <= 0:
-        raise GoofishError("详情读取超时必须为有限正数")
+        raise GoofishError("Detail read timeout must be a finite positive number")
     observer = ItemResponse(page, item_id)
     deadline = asyncio.get_running_loop().time() + timeout
     try:
@@ -188,7 +196,9 @@ async def read_item_page(page, item_id: str, *, timeout: float = 20) -> dict:
         )
         return await observer.wait(deadline - asyncio.get_running_loop().time())
     except PlaywrightError as exc:
-        raise GoofishError("商品详情页加载失败或超时，请检查网络及浏览器状态") from exc
+        raise GoofishError(
+            "Item detail page failed to load or timed out; check the network and browser state"
+        ) from exc
     finally:
         await observer.close()
 
