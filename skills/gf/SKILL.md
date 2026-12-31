@@ -57,13 +57,38 @@ gf auth status
 
 ## 浏览器依赖
 
-`item view` 和 `search items` 从浏览器页面取数，`managed` 模式默认用系统 Chrome。
-环境中没有 Chrome 时，设 `GOOFISH_CHROME_CHANNEL=chromium`，用 Playwright 自带的 Chromium。
-
-也可以连接已开启 CDP 的远程浏览器，用 `gf remote run <命令>`。
-地址默认是 `127.0.0.1:9222`，可以用 `--cdp` 或 `GOOFISH_BROWSER=remote:主机:端口` 改。
-
+`item view`、`search items`，以及登录态过期时的免密刷新都要浏览器。
 其余命令走 HTTP 或 WebSocket，例如 `message list-chats` 和 `message history`。
+
+需要浏览器时，按下面的顺序用第一个当前可用的。用户没指定浏览器时不用问，自己决定。
+
+1. 默认 CDP 连接，缺省地址为 `127.0.0.1:9222`。先跑 `gf remote status`：`ready` 为 `true`
+   就用 `gf remote run <命令>`，否则走第 2 项。地址变了就加 `--cdp 主机:端口`，或设
+   `GOOFISH_BROWSER=remote:主机:端口`。
+2. 系统 Chrome。这是默认值，直接跑命令，不用设变量。
+3. Playwright 自带的 Chromium。设 `GOOFISH_CHROME_CHANNEL=chromium`。
+   没下载过先跑 `playwright install chromium`。
+4. 其他 Chromium 系浏览器，例如 `msedge`、`chrome-beta`。同样用
+   `GOOFISH_CHROME_CHANNEL` 指定，值用 Playwright 认识的 channel 名。
+
+`gf` 只启动 Chromium 系浏览器。Playwright 的 Firefox 和 WebKit 用不了。
+环境变量只影响当前这条命令，每次调用都要带上。
+
+第 2 到第 4 项是否可用，只能看命令输出。报下面的错就换下一项。
+
+| 报错 | 原因 | 下一步 |
+|---|---|---|
+| `Chromium distribution 'chrome' is not found at ...` | 没装系统 Chrome | 换第 3 项 |
+| `Executable doesn't exist at ...` | 自带的 Chromium 没下载 | 跑 `playwright install chromium` |
+| `Unsupported chromium channel ...` | channel 名写错，Playwright 直接抛异常 | 换成 Playwright 认识的 channel 名 |
+
+只有浏览器启动失败才换项，退出码是 1。
+
+风控 76、登录态失效 77、限流 75 跟浏览器无关。不要换项，也不要重试。
+
+用户点名了浏览器或可执行文件时，按用户说的设 `GOOFISH_CHROME_CHANNEL` 或
+`GOOFISH_CHROME_PATH`，跳过上面的顺序。路径不存在会报
+`GOOFISH_CHROME_PATH points to a browser that does not exist`，直接报告用户，不要回退。
 
 登录态过期时，HTTP 命令会尝试开浏览器做免密刷新，没有浏览器就以 77 退出。
 设 `GOOFISH_AUTO_REFRESH_TOKEN=0` 可以关掉这个回退，详见 `references/accounts.md`。
