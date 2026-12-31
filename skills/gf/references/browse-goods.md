@@ -134,11 +134,9 @@ file /tmp/gf-goods/<item_id>.jpg
 | 看什么 | 字段 | 怎么判断 |
 |---|---|---|
 | 价格 | `price` 对比 `original_price` 和同类结果 | 明显低于同类要问原因 |
-| 状态 | `status` | 不是 `在线` 就不推荐 |
 | 描述 | `description` | 找“暗病”“不议价”“外地不发货”这类说法 |
 | 成色 | `condition` | 和用户能接受的范围比 |
 | 卖家信用 | `seller_credit`、`seller_score` | 等级低要提醒 |
-| 卖家活跃度 | `reply_ratio_24h`、`reply_interval` | 回复率低，交易体验会差 |
 | 热度 | `collect_count`、`want_count` | 收藏多说明关注度高，不等于东西好 |
 | 图片 | `image_urls`、`image_count` | 首图放进报告；图里内容不读 |
 
