@@ -41,7 +41,7 @@ def get(item_id: str) -> dict:
 
 `@command` 的四个字段各有分工：
 
-- `namespace` 和 `name` 拼出 CLI 路径，这里是 `gf item get`。`name` 用空格分隔路径时生成嵌套子命令，例如 `auth` 下的 `status refresh` 对应 `gf auth status refresh`。
+- `namespace` 和 `name` 拼出 CLI 路径，这里是 `gf item get`。
 - `columns` 是输出契约，决定 table、csv、md 的列顺序。
 - `strategy` 决定认证要求，取值 `PUBLIC`、`COOKIE`、`WS`。
 - `write=True` 只声明这是写操作。真正的写入必须走 `write_operation(session, bucket)`。

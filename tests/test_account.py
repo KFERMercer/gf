@@ -237,7 +237,7 @@ def test_status_is_read_only_when_the_login_expired(account, home, gateway, brow
     assert (home / "cookies.json").read_bytes() == before
 
 
-def test_status_refresh_output_masks_the_account_identity(home, gateway, monkeypatch):
+def test_refresh_output_masks_the_account_identity(home, gateway, monkeypatch):
     write_cookies_json(home / "cookies.json", LOGIN_WITH_TRACKNICK)
 
     async def visit(_inject):
@@ -246,7 +246,7 @@ def test_status_refresh_output_masks_the_account_identity(home, gateway, monkeyp
     monkeypatch.setattr(refresh, "_refresh_async", visit)
     gateway.on("mtop.taobao.idlemessage.pc.loginuser.get", {"nick": "display"})
 
-    result = run("auth", "status", "refresh")
+    result = run("auth", "refresh")
 
     assert result.exit_code == 0, result.output
     body = json.loads(result.stdout)
@@ -256,7 +256,7 @@ def test_status_refresh_output_masks_the_account_identity(home, gateway, monkeyp
         assert body[field] == "**REDACTED**"
 
 
-def test_status_refresh_show_sensitive_prints_the_original_identity(home, gateway, monkeypatch):
+def test_refresh_show_sensitive_prints_the_original_identity(home, gateway, monkeypatch):
     write_cookies_json(home / "cookies.json", LOGIN_WITH_TRACKNICK)
 
     async def visit(_inject):
@@ -265,14 +265,14 @@ def test_status_refresh_show_sensitive_prints_the_original_identity(home, gatewa
     monkeypatch.setattr(refresh, "_refresh_async", visit)
     gateway.on("mtop.taobao.idlemessage.pc.loginuser.get", {"nick": "display"})
 
-    result = run("auth", "status", "refresh", "--show-sensitive")
+    result = run("auth", "refresh", "--show-sensitive")
 
     assert result.exit_code == 0, result.output
     body = json.loads(result.stdout)
     assert (body["unb"], body["tracknick"], body["nick"]) == ("u1", "nick", "display")
 
 
-def test_status_refresh_refreshes_the_login_even_when_auto_refresh_is_disabled(
+def test_refresh_refreshes_the_login_even_when_auto_refresh_is_disabled(
     home, gateway, monkeypatch
 ):
     write_cookies_json(home / "cookies.json", LOGIN)
@@ -286,7 +286,7 @@ def test_status_refresh_refreshes_the_login_even_when_auto_refresh_is_disabled(
     api = "mtop.taobao.idlemessage.pc.loginuser.get"
     gateway.on(api, {"nick": "n"})
 
-    result = run("auth", "status", "refresh")
+    result = run("auth", "refresh")
 
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout)["valid"] is True
@@ -297,20 +297,20 @@ def test_status_refresh_refreshes_the_login_even_when_auto_refresh_is_disabled(
     }
 
 
-def test_failed_status_refresh_keeps_the_existing_login(account, home, monkeypatch):
+def test_failed_refresh_keeps_the_existing_login(account, home, monkeypatch):
     async def visit(_inject):
         return []
 
     monkeypatch.setattr(refresh, "_refresh_async", visit)
     before = (home / "cookies.json").read_bytes()
 
-    result = run("auth", "status", "refresh")
+    result = run("auth", "refresh")
 
     assert result.exit_code == 77
     assert (home / "cookies.json").read_bytes() == before
 
 
-def test_status_refresh_fails_before_any_request_when_no_browser(account, gateway, monkeypatch):
+def test_refresh_fails_before_any_request_when_no_browser(account, gateway, monkeypatch):
     def no_browser():
         raise BrowserNotFoundError("no browser on this host")
 
@@ -321,17 +321,10 @@ def test_status_refresh_fails_before_any_request_when_no_browser(account, gatewa
 
     monkeypatch.setattr(refresh, "_refresh_async", visit)
 
-    result = run("auth", "status", "refresh")
+    result = run("auth", "refresh")
 
     assert result.exit_code == 77
     assert gateway.calls == []
-
-
-def test_list_commands_exposes_the_status_refresh_subcommand():
-    result = run("list-commands")
-    assert result.exit_code == 0, result.output
-    commands = {row["command"] for row in json.loads(result.stdout)}
-    assert "gf auth status refresh" in commands
 
 
 # ---------- Automatic refresh ----------

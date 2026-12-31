@@ -90,7 +90,7 @@ gf auth status
 `GOOFISH_CHROME_PATH points to a browser that does not exist`，直接报告用户，不要回退。
 
 登录态过期时，HTTP 命令会尝试开浏览器做免密刷新，没有浏览器就以 77 退出。
-`gf auth status refresh` 也要求可用浏览器，没有就直接报错，不访问闲鱼。
+`gf auth refresh` 也要求可用浏览器，没有就直接报错，不访问闲鱼。
 退出码 77 按 `references/accounts.md` 恢复。`GOOFISH_AUTO_REFRESH_TOKEN=0` 只关掉
 命令里的自动回退，显式刷新和登录不受影响。
 

@@ -5,7 +5,7 @@
 - 磁盘：系统配置目录。Linux 是 `~/.config/gf/`，macOS 是 `~/Library/Application Support/gf/`，Windows 是 `%LOCALAPPDATA%\gf\`。可用 `GOOFISH_COOKIES_PATH` 覆盖。
 - 内存：`Session.http.cookies`（requests 的 CookieJar）。
 - `gf auth status` 只读，返回 `{unb, tracknick, nick, valid}`，失效时另有 `error`；非空身份字段默认用 `**REDACTED**` 脱敏，当用户明确要求时可用 `--show-sensitive` 显示原值。
-- `gf auth status refresh` 打开浏览器刷新 cookie 并回写，成功后返回同样的字段，同样支持 `--show-sensitive`。
+- `gf auth refresh` 打开浏览器刷新 cookie 并回写，成功后返回同样的字段，同样支持 `--show-sensitive`。
 
 ## 关键 cookie 字段
 
@@ -32,7 +32,7 @@ goto /bought 触发完整 session cookie 下发 → 合并回 session → 重试
 
 其他命令的 mtop 调用会自动刷新登录态。命令以退出码 `77` 结束时，Agent 按顺序做：
 
-1. 跑 `gf auth status refresh`，让浏览器再刷一次 cookie。它要求有可用浏览器，
+1. 跑 `gf auth refresh`，让浏览器再刷一次 cookie。它要求有可用浏览器，
    怎么选见 `SKILL.md` 的“浏览器依赖”一节。
 2. 刷新成功就接着做原来的任务。刷新报错就做第 3 步。
 3. 刷新失败说明免密登录也不可用，常见于换电脑、清掉 cookie 或首次使用。跑
