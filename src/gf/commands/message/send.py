@@ -12,7 +12,9 @@ peer can confirm that. Any non-200 ack is an error, never a false success.
 """
 
 import asyncio
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
+
+import typer
 
 from gf.core import Session, Strategy, command
 from gf.core.errors import GoofishError
@@ -43,7 +45,14 @@ from gf.core.ws import (
     write=True,
 )
 def send(
-    cid: str,
+    cid: Annotated[
+        str,
+        typer.Argument(
+            help="Conversation cid; pass 0 when it is unknown, then --item-id creates the "
+            "chat and its cid is used. A cid of 0 without --item-id is rejected before "
+            "sending."
+        ),
+    ],
     toid: str,
     text: str = "",
     *,
@@ -51,7 +60,13 @@ def send(
     image_url: str = "",
     image_width: int = 0,
     image_height: int = 0,
-    item_id: str = "",
+    item_id: Annotated[
+        str,
+        typer.Option(
+            help="Item ID for a one-to-one chat with --toid; creates the conversation and "
+            "overrides cid"
+        ),
+    ] = "",
 ) -> dict[str, Any]:
     """Send one text or image message to a conversation over IM.
 
