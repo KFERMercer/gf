@@ -19,6 +19,7 @@ from gf.core.crypto import decrypt_cookies
 from gf.core.errors import (
     AuthRequiredError,
     BrowserDisplayError,
+    BrowserNotFoundError,
     GoofishError,
     NotFoundError,
     RiskControlError,
@@ -307,6 +308,23 @@ def test_failed_status_refresh_keeps_the_existing_login(account, home, monkeypat
 
     assert result.exit_code == 77
     assert (home / "cookies.json").read_bytes() == before
+
+
+def test_status_refresh_fails_before_any_request_when_no_browser(account, gateway, monkeypatch):
+    def no_browser():
+        raise BrowserNotFoundError("no browser on this host")
+
+    monkeypatch.setattr(refresh, "require_browser", no_browser)
+
+    async def visit(_inject):
+        raise AssertionError("refresh must not open a page")
+
+    monkeypatch.setattr(refresh, "_refresh_async", visit)
+
+    result = run("auth", "status", "refresh")
+
+    assert result.exit_code == 77
+    assert gateway.calls == []
 
 
 def test_list_commands_exposes_the_status_refresh_subcommand():

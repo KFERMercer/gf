@@ -220,9 +220,6 @@ def test_incomplete_history_is_an_error_not_a_short_list(im, reply):
 
 def test_command_returns_at_once_when_pushes_arrive_with_the_last_reply(im):
     """The client pauses reading once 16 frames are buffered.
-
-    On close it then misses the server reply, so the command used to wait out
-    the full timeout.
     """
     im.on(PAGE, lambda f: [ok(f, page(message("m1", 1, words("在吗")))), *[push()] * 20])
     started = time.monotonic()
@@ -400,11 +397,7 @@ def test_out_of_order_replies_reach_the_right_chat(im, account):
 
 
 def test_reading_chats_ends_at_once_even_while_pushes_keep_arriving(im, account):
-    """The client must stop reading as soon as the last reply arrives.
-
-    Pushes that arrive together with the final reply used to keep it busy until
-    the total timeout.
-    """
+    """Stop reading as soon as the final reply arrives, pushes notwithstanding."""
     im.on(PAGE, lambda f: [reply_with_own_id(f), *[push()] * 100])
     histories, errors, elapsed = recent(account)
     assert (len(histories), errors) == (len(CIDS), {})
@@ -428,11 +421,7 @@ def test_disconnect_fails_fast_and_keeps_finished_chats(im, account):
 
 
 async def test_reading_the_chat_list_can_be_cancelled_as_a_push_arrives(im, account, monkeypatch):
-    """Cancelling the chat list read must take effect when a push arrives.
-
-    A cancellation that races with an incoming push used to be swallowed, so the
-    read waited out the whole duration.
-    """
+    """A cancellation that races with an incoming push must still take effect."""
     received = asyncio.Event()
     recv = ws.ClientConnection.recv
 

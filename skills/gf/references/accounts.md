@@ -32,8 +32,9 @@ goto /bought 触发完整 session cookie 下发 → 合并回 session → 重试
 
 其他命令的 mtop 调用会自动刷新登录态。命令以退出码 `77` 结束时，Agent 按顺序做：
 
-1. 跑 `gf auth status refresh`，让浏览器再刷一次 cookie。
-2. 刷新成功就接着做原来的任务。
+1. 跑 `gf auth status refresh`，让浏览器再刷一次 cookie。它要求有可用浏览器，
+   怎么选见 `SKILL.md` 的“浏览器依赖”一节。
+2. 刷新成功就接着做原来的任务。刷新报错就做第 3 步。
 3. 刷新失败说明免密登录也不可用，常见于换电脑、清掉 cookie 或首次使用。跑
    `gf auth login --qr`：命令打开浏览器窗口，用户扫码，默认等 120 秒，
    可用 `GOOFISH_QR_TIMEOUT` 调整。浏览器窗口不一定在用户眼前，环境里有

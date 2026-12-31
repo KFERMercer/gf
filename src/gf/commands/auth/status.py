@@ -107,9 +107,9 @@ def refresh(
     """Refresh the stored cookies through the browser, then report the login state.
 
     Unlike automatic refresh during other commands, this explicit refresh ignores
-    `GOOFISH_AUTO_REFRESH_TOKEN=0`. A failed refresh raises `AuthRequiredError` and
-    keeps the existing login state. Account identity fields are redacted unless
-    `show_sensitive` is set.
+    `GOOFISH_AUTO_REFRESH_TOKEN=0`. A failed refresh, including a host without a usable
+    browser, raises `AuthRequiredError` and keeps the existing login state. Account
+    identity fields are redacted unless `show_sensitive` is set.
     """
     session = Session.load()
     if not refresh_cookies_via_browser(session):

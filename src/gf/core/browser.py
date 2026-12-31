@@ -163,6 +163,36 @@ def _display_executable(headless: bool) -> str | None:
     return executable
 
 
+_REMOTE_HELP = (
+    "Start the remote browser, or point GOOFISH_BROWSER=remote:<host:port> at its CDP address."
+)
+
+
+def require_browser(headless: bool | None = None) -> None:
+    """Raise when no browser can serve a page.
+
+    Call it before opening a page, so a host without a usable browser fails before
+    a request reaches Goofish. Managed mode validates the executable and the
+    display. Remote mode requires the CDP endpoint to answer.
+    """
+    if browser_mode() == "remote":
+        from .remote_browser import probe, resolve_endpoint
+
+        endpoint = resolve_endpoint()
+        if not probe(endpoint)["ready"]:
+            raise BrowserNotFoundError(
+                f"Remote browser does not answer at {endpoint}", hint=_REMOTE_HELP
+            )
+        return
+
+    if headless is None:
+        headless = os.environ.get("GOOFISH_HEADLESS") == "1"
+    # Repeat the two checks the launch performs, so a refusal comes with an
+    # actionable message before anything opens.
+    browser_launch_options()
+    _display_executable(headless)
+
+
 @contextmanager
 def browser_display(headless: bool):
     """Xvfb allocates a free display via -displayfd; never mutate process-global env."""

@@ -105,7 +105,7 @@ def update(
         str,
         typer.Option(
             help="JSON printed by gf category recommend; "
-            "used to resolve new attribute values"
+            "resolves the new attribute values"
         )
     ] = "",
 ) -> dict[str, Any]:

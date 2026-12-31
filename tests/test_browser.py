@@ -23,7 +23,7 @@ from gf.cli import app
 from gf.commands.item import view as view_command
 from gf.commands.item.get import get
 from gf.commands.search import search as search_command
-from gf.core import browser, browser_cookie
+from gf.core import browser, browser_cookie, remote_browser
 from gf.core.browser import goofish_page
 from gf.core.errors import (
     AuthRequiredError,
@@ -549,6 +549,28 @@ def test_browser_choice_follows_the_environment(monkeypatch, tmp_path):
         browser.browser_launch_options()
     path.touch()
     assert browser.browser_launch_options() == {"executable_path": str(path)}
+
+
+def test_require_browser_rejects_a_missing_executable(linux, tmp_path, monkeypatch):
+    monkeypatch.setenv("GOOFISH_CHROME_PATH", str(tmp_path / "absent"))
+    with pytest.raises(BrowserNotFoundError, match="does not exist"):
+        browser.require_browser()
+
+
+def test_require_browser_needs_a_display(linux):
+    with pytest.raises(BrowserDisplayError, match="GOOFISH_HEADLESS=1"):
+        browser.require_browser()
+
+
+@pytest.mark.parametrize("ready", [True, False])
+def test_require_browser_follows_the_remote_endpoint(monkeypatch, ready):
+    monkeypatch.setenv("GOOFISH_BROWSER", "remote")
+    monkeypatch.setattr(remote_browser, "probe", lambda endpoint=None: {"ready": ready})
+    if ready:
+        browser.require_browser()
+    else:
+        with pytest.raises(BrowserNotFoundError, match="does not answer"):
+            browser.require_browser()
 
 
 @pytest.mark.parametrize(

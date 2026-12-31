@@ -1,4 +1,4 @@
-"""QR-code login, the fallback for when the browser no longer remembers the login.
+"""QR-code login, the fallback when the browser has no remembered login.
 
 `refresh` clicks the one-tap entry by itself when mtop returns SESSION_EXPIRED. QR login
 covers the case where the one-tap memory is gone, such as a new machine, a long break, or
