@@ -18,8 +18,8 @@
 | 命令 | 用途 | 关键参数 | 风险 |
 |---|---|---|---|
 | `gf item list` | 当前账号的在售商品 | `--limit`，默认 50 | 无 |
-| `gf item get <item_id>` | 商品详情，HTTP 视角 | 无 | 无。走浏览器 |
-| `gf item view <item_id>` | 商品详情，页面响应视角，字段更全 | 无 | 无。走浏览器 |
+| `gf item get <item_id>` | 商品详情，默认走 HTTP 直连；设 `GOOFISH_BROWSER=remote` 时改读页面响应，登录态过期时需要用浏览器刷新 cookie | 无 | 无 |
+| `gf item view <item_id>` | 商品详情，读浏览器页面响应，能看到收藏数、图片列表和卖家回复数据等 | 无 | 无。要开浏览器 |
 | `gf item publish <title> <desc> [images...] <price>` | 发布商品，自动识别类目并取默认地址 | `--images-json`、`--category-json`、`--location-json`、`--attr`、`--delivery`、`--original-price`、`--post-price`、`--can-self-pickup`、`--dry-run` | 写。`item.write` 默认 1 次/分钟 |
 | `gf item update <item_id>` | 改价格、标题、描述、图片、属性 | `--price`、`--title`、`--desc`、`--desc-file`、`--images`、`--attr`、`--clear-attrs`、`--attributes-json`、`--dry-run` | 写。先 `--dry-run` 看差异 |
 | `gf item polish <item_id>` | 擦亮商品，消耗当日额度 | `--dry-run` | 写 |

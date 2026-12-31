@@ -56,12 +56,16 @@ gf auth status --format json
 
 ## 浏览器依赖
 
-`item get`、`item view` 和 `search items` 走浏览器。
-`managed` 模式默认需要 Chrome。
-没有系统 Chrome 时，设 `GOOFISH_CHROME_CHANNEL=chromium`，用 Playwright 自带的 Chromium。
-要把浏览器命令接到已启动 CDP 的浏览器，用 `gf remote run <命令>`。
+`item view` 和 `search items` 的数据来自浏览器页面，`managed` 模式默认用系统 Chrome。
+环境中没有 Chrome 时，设 `GOOFISH_CHROME_CHANNEL=chromium`，用 Playwright 自带的 Chromium。
+
+也可以连接已开启 CDP 的远程浏览器，用 `gf remote run <命令>`。
 地址默认是 `127.0.0.1:9222`，可以用 `--cdp` 或 `GOOFISH_BROWSER=remote:主机:端口` 改。
-其余命令只走 HTTP。
+
+其余命令走 HTTP 或 WebSocket，例如 `message list-chats` 和 `message history`。
+
+登录态过期时，HTTP 命令会尝试开浏览器做免密刷新，没有浏览器就以 77 退出。
+设 `GOOFISH_AUTO_REFRESH_TOKEN=0` 可以关掉这个回退，详见 `references/accounts.md`。
 
 ## 参考文件
 
