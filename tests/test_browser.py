@@ -747,3 +747,11 @@ def test_qr_login_without_a_browser_says_so(chrome):
     result = runner.invoke(app, ["auth", "login", "--qr"])
     assert result.exit_code == 1
     assert "No usable browser found" in result.output
+
+
+def test_qr_login_without_a_browser_advises_the_fix_once(chrome):
+    """The message already carries the advice, so the hint must not repeat it."""
+    chrome.error = "Chromium distribution 'chrome' is not found at /opt"
+    result = runner.invoke(app, ["auth", "login", "--qr"])
+    assert result.exit_code == 1
+    assert result.output.count("GOOFISH_CHROME_PATH") == 1

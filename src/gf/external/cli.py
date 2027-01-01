@@ -11,7 +11,7 @@ from typing import Annotated
 import typer
 
 from gf.core.browser import BROWSER_ENDPOINT_ENV, BROWSER_ENV, browser_mode
-from gf.core.errors import GoofishError
+from gf.core.errors import GoofishError, format_error
 from gf.core.external_browser import probe, resolve_endpoint
 from gf.core.output import Format, render
 from gf.core.qr_login import resolve_qr_timeout
@@ -36,7 +36,7 @@ def _address(ctx: typer.Context, cdp: str | None) -> str:
         browser_mode()
         return resolve_endpoint(cdp or ctx.obj)
     except GoofishError as exc:
-        _fail(str(exc), exc.exit_code)
+        _fail(format_error(exc), exc.exit_code)
 
 
 def _env(address: str) -> dict[str, str]:

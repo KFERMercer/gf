@@ -387,8 +387,7 @@ async def local_context(
                         raise
                     first_line = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
                     raise BrowserNotFoundError(
-                        f"No usable browser found ({first_line}). {hint}",
-                        hint=hint,
+                        f"No usable browser found ({first_line}). {hint}"
                     ) from exc
                 try:
                     try:

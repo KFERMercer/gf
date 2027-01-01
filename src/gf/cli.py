@@ -12,7 +12,7 @@ from typer.core import TyperCommand
 
 from gf.core import GoofishError, iter_commands
 from gf.core.browser import browser_mode
-from gf.core.errors import PartialResultError
+from gf.core.errors import PartialResultError, format_error
 from gf.core.output import Format, render
 from gf.core.registry import Command, discover
 from gf.external.cli import app as external_app
@@ -27,7 +27,7 @@ app.add_typer(external_app, name="external")
 
 
 def _exit_with_error(exc: GoofishError) -> None:
-    typer.secho(f"[{type(exc).__name__}] {exc}", fg=typer.colors.RED, err=True)
+    typer.secho(f"[{type(exc).__name__}] {format_error(exc)}", fg=typer.colors.RED, err=True)
     raise typer.Exit(code=exc.exit_code) from exc
 
 

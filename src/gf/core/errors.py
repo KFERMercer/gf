@@ -28,6 +28,12 @@ class GoofishError(Exception):
         self.hint = hint
 
 
+def format_error(exc: GoofishError) -> str:
+    """Render an error the way the CLI prints it: the message, then the hint."""
+    message = str(exc)
+    return f"{message}\nhint: {exc.hint}" if exc.hint else message
+
+
 class AuthRequiredError(GoofishError):
     """The login state is missing or invalid."""
 

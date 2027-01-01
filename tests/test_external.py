@@ -155,6 +155,23 @@ def test_an_invalid_browser_mode_fails_before_the_command_runs(monkeypatch, valu
         assert f"GOOFISH_BROWSER must be managed or external, got {value!r}" in result.output
 
 
+def test_an_invalid_browser_mode_prints_the_hint(monkeypatch):
+    """The message states the rule; the hint says where the external address comes from."""
+    monkeypatch.setenv("GOOFISH_BROWSER", "docker")
+    result = runner.invoke(app, ["version"])
+    assert result.exit_code == 1
+    assert "GOOFISH_BROWSER_EXTERNAL_CDP" in result.output
+
+
+def test_an_invalid_cdp_address_prints_the_hint(monkeypatch):
+    """The message states the expected format; the hint shows a value that fits it."""
+    monkeypatch.setenv("GOOFISH_BROWSER", "external")
+    monkeypatch.setenv("GOOFISH_BROWSER_EXTERNAL_CDP", "127.0.0.1")
+    result = runner.invoke(app, ["external", "status"])
+    assert result.exit_code == 1
+    assert "GOOFISH_BROWSER_EXTERNAL_CDP" in result.output
+
+
 @pytest.mark.parametrize(
     "args",
     [
