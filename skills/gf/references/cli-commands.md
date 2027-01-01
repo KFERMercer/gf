@@ -93,7 +93,7 @@
 |---|---|
 | `gf external status` | 检查 CDP 地址是否可达 |
 | `gf external run <命令>` | 用外部浏览器执行普通 gf 命令，例如 `gf external run search items 键盘` |
-| `gf external login` | 在外部浏览器里扫码登录，`--timeout` 改等待秒数 |
+| `gf external login` | 在外部浏览器里扫码登录。`--timeout` 或 `GOOFISH_QR_TIMEOUT` 改等待秒数 |
 | `gf external browse --item-id <商品 ID>` | 保留详情页，等你完成平台验证，`--timeout` 改等待秒数 |
 
 `gf external` 和它的子命令都接受 `--cdp`。

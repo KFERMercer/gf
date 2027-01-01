@@ -14,6 +14,7 @@ from gf.core.browser import BROWSER_ENDPOINT_ENV, BROWSER_ENV
 from gf.core.errors import GoofishError
 from gf.core.external_browser import probe, resolve_endpoint
 from gf.core.output import Format, render
+from gf.core.qr_login import resolve_qr_timeout
 
 app = typer.Typer(
     help="External browser over CDP: reuse its pages and login state.",
@@ -111,8 +112,13 @@ def run(
 def login(
     ctx: typer.Context,
     timeout: Annotated[
-        int, typer.Option(min=30, max=3600, help="QR code timeout in seconds")
-    ] = 600,
+        int | None,
+        typer.Option(
+            min=30,
+            max=3600,
+            help="QR code timeout in seconds; overrides GOOFISH_QR_TIMEOUT",
+        ),
+    ] = None,
     cdp: Annotated[
         str | None, typer.Option("--cdp", help="Override the group-level CDP address")
     ] = None,
@@ -120,12 +126,13 @@ def login(
 ):
     """Log in with a QR code in the external browser."""
     address = _address(ctx, cdp)
+    wait = resolve_qr_timeout(timeout, default=600)
     typer.echo(
         "Scan the QR code with the Goofish app in the external browser and confirm.", err=True
     )
     result = _spawn(
         address,
-        ["auth", "login", "--qr", "--qr-timeout", str(timeout), "--format", "json"],
+        ["auth", "login", "--qr", "--qr-timeout", str(wait), "--format", "json"],
         text=True,
         capture_output=True,
     )

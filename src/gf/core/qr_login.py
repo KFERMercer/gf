@@ -177,25 +177,24 @@ async def _login_via_qr_async(timeout: int) -> list[CookieRecord]:
         return []
 
 
-def _resolve_timeout(timeout: int | None) -> int:
+def resolve_qr_timeout(timeout: int | None = None, *, default: int = _DEFAULT_QR_TIMEOUT) -> int:
     """Resolve the QR login timeout in seconds.
 
-    Prefer the argument, then `GOOFISH_QR_TIMEOUT`, then the default. A non-integer value
-    falls back instead of failing the CLI.
+    Order: the argument, `GOOFISH_QR_TIMEOUT`, then `default`. A non-integer value falls
+    back instead of failing the CLI.
     """
     if timeout is not None:
         return timeout
     raw = os.environ.get("GOOFISH_QR_TIMEOUT")
     if not raw:
-        return _DEFAULT_QR_TIMEOUT
+        return default
     try:
         return int(raw)
     except ValueError:
         logger.warning(
-            f"GOOFISH_QR_TIMEOUT={raw!r} is not an integer; "
-            f"using the default {_DEFAULT_QR_TIMEOUT}s"
+            f"GOOFISH_QR_TIMEOUT={raw!r} is not an integer; using the default {default}s"
         )
-        return _DEFAULT_QR_TIMEOUT
+        return default
 
 
 def login_via_qr(*, timeout: int | None = None, persist: bool = True) -> list[CookieRecord]:
@@ -206,7 +205,7 @@ def login_via_qr(*, timeout: int | None = None, persist: bool = True) -> list[Co
     A missing browser or a missing display is an environment problem the user can fix, so
     it raises instead of being swallowed as "cookie missing".
     """
-    timeout = _resolve_timeout(timeout)
+    timeout = resolve_qr_timeout(timeout)
     try:
         records = asyncio.run(_login_via_qr_async(timeout))
     except (BrowserDisplayError, BrowserNotFoundError):

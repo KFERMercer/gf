@@ -344,6 +344,33 @@ def test_external_login_reports_the_result_in_the_requested_format(monkeypatch):
     assert json.loads(result.stdout) == {"endpoint": "http://127.0.0.1:9222", "valid": True}
 
 
+@pytest.mark.parametrize(
+    ("args", "env", "expected"),
+    [
+        ([], None, "600"),
+        ([], "300", "300"),
+        (["--timeout", "900"], "300", "900"),
+    ],
+)
+def test_external_login_resolves_the_qr_timeout(monkeypatch, args, env, expected):
+    replies = [(0, '{"unb": "u1"}'), (0, '{"valid": true}')]
+    calls = []
+
+    def fake(argv, **kwargs):
+        calls.append(argv)
+        returncode, stdout = replies.pop(0)
+        return SimpleNamespace(returncode=returncode, stdout=stdout, stderr="")
+
+    monkeypatch.setattr(external_cli.subprocess, "run", fake)
+    if env:
+        monkeypatch.setenv("GOOFISH_QR_TIMEOUT", env)
+    else:
+        monkeypatch.delenv("GOOFISH_QR_TIMEOUT", raising=False)
+    result = runner.invoke(app, ["external", "login", *args])
+    assert result.exit_code == 0
+    assert calls[0][calls[0].index("--qr-timeout") + 1] == expected
+
+
 def test_external_browse_reports_verification_in_the_requested_format(monkeypatch):
     monkeypatch.setattr(
         external_cli.subprocess, "run", lambda argv, **kwargs: SimpleNamespace(returncode=0)
