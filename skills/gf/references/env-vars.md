@@ -16,7 +16,8 @@ gf 只读取下表列出的 `GOOFISH_*` 变量。环境变量只影响当前进�
 
 | 变量 | 作用 | 默认值 |
 |---|---|---|
-| `GOOFISH_BROWSER` | 浏览器模式：`managed`、`external`、`external:主机:端口`；`external` 不写地址时连 `127.0.0.1:9222`。`managed` 的别名有 `playwright`、`local`、`chrome` | `managed` |
+| `GOOFISH_BROWSER` | 浏览器模式：`managed` 或 `external`；`managed` 的别名有 `playwright`、`local`、`chrome` | `managed` |
+| `GOOFISH_BROWSER_EXTERNAL_CDP` | external 模式的 CDP 地址，`主机:端口` 或 `http(s)://主机:端口` | `127.0.0.1:9222` |
 | `GOOFISH_HEADLESS` | 设为 `1` 时无窗口启动 managed 浏览器，会提高风控概率 | 未设置（有窗口） |
 | `GOOFISH_CHROME_PATH` | managed 模式的浏览器可执行文件路径，优先于 `GOOFISH_CHROME_CHANNEL`；路径不存在会报错 | 无 |
 | `GOOFISH_CHROME_CHANNEL` | Playwright channel；`chromium` 用 Playwright 自带的 Chromium，需先 `playwright install chromium`；空串不传 channel | `chrome` |

@@ -31,7 +31,7 @@ google-chrome --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222
 gf external run search items '机械键盘'
 ```
 
-CDP 地址用 `GOOFISH_BROWSER=external:主机:端口` 指定，默认 `127.0.0.1:9222`。`gf external` 的子命令用 `--cdp 主机:端口` 覆盖地址。地址无效或连接失败时命令直接退出，不会启动本机浏览器。
+`GOOFISH_BROWSER=external` 时，CDP 地址从 `GOOFISH_BROWSER_EXTERNAL_CDP` 读，格式是 `主机:端口`。地址无效或连接失败，命令直接退出，不启动本机浏览器。
 
 命令行一次只在一个外部浏览器上跑一个任务，用文件锁串行。命令结束只断开控制连接，页面、sessionStorage 和人工验证后的上下文继续保留。
 
@@ -56,7 +56,8 @@ CDP 地址用 `GOOFISH_BROWSER=external:主机:端口` 指定，默认 `127.0.0.
 
 | 变量 | 作用 |
 |---|---|
-| `GOOFISH_BROWSER` | 浏览器模式：`managed`（默认）、`external` 或 `external:主机:端口` |
+| `GOOFISH_BROWSER` | 浏览器模式：`managed`（默认）或 `external` |
+| `GOOFISH_BROWSER_EXTERNAL_CDP` | external 模式的 CDP 地址：`主机:端口`，默认 `127.0.0.1:9222` |
 | `GOOFISH_HEADLESS=1` | managed 模式使用 headless |
 | `GOOFISH_CHROME_PATH` | managed 模式的浏览器可执行文件 |
 | `GOOFISH_CHROME_CHANNEL` | managed 模式的 Playwright channel |

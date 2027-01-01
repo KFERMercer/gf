@@ -14,7 +14,7 @@ Registry  core/registry.py：@command(...) 注册中心
 Core 层   core/：签名、会话、mtop 调用、浏览器、WS、限流熔断、输出渲染
 ```
 
-`core/browser.py` 按 `GOOFISH_BROWSER` 选择 `managed` 或 `external` 浏览器模式，见 [浏览器模式](browser.md)。
+`core/browser.py` 按 `GOOFISH_BROWSER` 选择 `managed` 或 `external` 模式。external 模式的 CDP 地址由 `core/external_browser.py` 解析，来源是 `GOOFISH_BROWSER_EXTERNAL_CDP`。见 [浏览器模式](browser.md)。
 当前命令以 `gf list-commands` 为准。各 core 模块的职责见文件头的 docstring。
 
 ## 命令注册

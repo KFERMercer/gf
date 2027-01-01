@@ -10,8 +10,9 @@ from typing import Annotated
 
 import typer
 
+from gf.core.browser import BROWSER_ENDPOINT_ENV, BROWSER_ENV
 from gf.core.errors import GoofishError
-from gf.core.external_browser import DEFAULT_ENDPOINT, probe, resolve_endpoint
+from gf.core.external_browser import probe, resolve_endpoint
 from gf.core.output import Format, render
 
 app = typer.Typer(
@@ -26,16 +27,18 @@ def _fail(message: str, code: int = 1) -> None:
 
 
 def _address(ctx: typer.Context, cdp: str | None) -> str:
-    value = (cdp or ctx.obj or DEFAULT_ENDPOINT).strip() or DEFAULT_ENDPOINT
+    """Resolve the CDP address from the flag, the group flag, or the environment."""
     try:
-        resolve_endpoint(value)
+        endpoint = resolve_endpoint(cdp or ctx.obj)
     except GoofishError as exc:
         _fail(str(exc), exc.exit_code)
-    return value
+        raise
+    return endpoint
 
 
 def _env(address: str) -> dict[str, str]:
-    return {**os.environ, "GOOFISH_BROWSER": f"external:{address}"}
+    """Force the child into external mode and give it the resolved endpoint."""
+    return {**os.environ, BROWSER_ENV: "external", BROWSER_ENDPOINT_ENV: address}
 
 
 def _spawn(address: str, args: list[str], *, module: str = "gf.cli", **kwargs):
@@ -55,11 +58,12 @@ def _format_option() -> typer.Option:
 def main(
     ctx: typer.Context,
     cdp: Annotated[
-        str,
+        str | None,
         typer.Option(
-            "--cdp", help="CDP address in host:port form (default 127.0.0.1:9222)"
+            "--cdp",
+            help="CDP address in host:port form; overrides GOOFISH_BROWSER_EXTERNAL_CDP",
         ),
-    ] = DEFAULT_ENDPOINT,
+    ] = None,
 ):
     """Select the CDP address used by every subcommand."""
     ctx.obj = cdp

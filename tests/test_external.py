@@ -116,7 +116,8 @@ async def test_external_mode_requires_a_cdp_address_without_local_fallback(monke
         raise AssertionError("外部模式不得回退到本机浏览器")
 
     monkeypatch.setattr(browser, "local_context", local)
-    monkeypatch.setenv("GOOFISH_BROWSER", "external:127.0.0.1")
+    monkeypatch.setenv("GOOFISH_BROWSER", "external")
+    monkeypatch.setenv("GOOFISH_BROWSER_EXTERNAL_CDP", "127.0.0.1")
     with pytest.raises(BrowserBackendError, match="Invalid"):
         async with goofish_page(cookies={}):
             pass
@@ -134,11 +135,11 @@ def test_browser_mode_defaults_to_managed_and_rejects_unknown_modes(monkeypatch)
         browser.browser_mode()
 
 
-def test_external_endpoint_accepts_host_port_and_mode_shorthand(monkeypatch):
+def test_external_endpoint_accepts_host_port_and_the_cdp_variable(monkeypatch):
     assert external_browser.resolve_endpoint() == "http://127.0.0.1:9222"
     assert external_browser.resolve_endpoint("127.0.0.1:9222") == "http://127.0.0.1:9222"
     assert external_browser.resolve_endpoint("https://[::1]:9222/") == "https://[::1]:9222"
-    monkeypatch.setenv("GOOFISH_BROWSER", "external:10.0.0.3:9222")
+    monkeypatch.setenv("GOOFISH_BROWSER_EXTERNAL_CDP", "10.0.0.3:9222")
     assert external_browser.resolve_endpoint() == "http://10.0.0.3:9222"
     with pytest.raises(BrowserBackendError, match="Invalid"):
         external_browser.resolve_endpoint("127.0.0.1")
@@ -180,7 +181,7 @@ def test_item_details_come_from_the_external_page(monkeypatch):
     assert get("123", compact=True)["title"] == "键盘"
 
 
-def test_external_run_uses_default_cdp_and_keeps_exit_code(monkeypatch):
+def test_external_run_uses_the_default_endpoint_and_keeps_exit_code(monkeypatch):
     seen = {}
 
     def fake(argv, **kwargs):
@@ -192,7 +193,8 @@ def test_external_run_uses_default_cdp_and_keeps_exit_code(monkeypatch):
     query = "机械键盘; $(do-not-execute)"
     result = runner.invoke(app, ["external", "run", "search", "items", query])
     assert result.exit_code == 23
-    assert seen["env"]["GOOFISH_BROWSER"] == "external:127.0.0.1:9222"
+    assert seen["env"]["GOOFISH_BROWSER"] == "external"
+    assert seen["env"]["GOOFISH_BROWSER_EXTERNAL_CDP"] == "http://127.0.0.1:9222"
     assert seen["argv"][-3:] == ["search", "items", query]
 
 
@@ -213,7 +215,24 @@ def test_external_run_accepts_cdp_before_or_after_the_subcommand(monkeypatch, ar
     monkeypatch.setattr(external_cli.subprocess, "run", fake)
     result = runner.invoke(app, args)
     assert result.exit_code == 0
-    assert seen["env"]["GOOFISH_BROWSER"] == f"external:{expected}"
+    assert seen["env"]["GOOFISH_BROWSER"] == "external"
+    assert seen["env"]["GOOFISH_BROWSER_EXTERNAL_CDP"] == f"http://{expected}"
+
+
+def test_external_run_uses_the_cdp_variable_without_a_flag(monkeypatch):
+    seen = {}
+
+    def fake(argv, **kwargs):
+        seen["env"] = kwargs["env"]
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(external_cli.subprocess, "run", fake)
+    monkeypatch.setenv("GOOFISH_BROWSER", "managed")
+    monkeypatch.setenv("GOOFISH_BROWSER_EXTERNAL_CDP", "10.0.0.5:9444")
+    result = runner.invoke(app, ["external", "run", "auth", "status"])
+    assert result.exit_code == 0
+    assert seen["env"]["GOOFISH_BROWSER"] == "external"
+    assert seen["env"]["GOOFISH_BROWSER_EXTERNAL_CDP"] == "http://10.0.0.5:9444"
 
 
 def test_external_run_requires_a_business_command():
@@ -269,6 +288,16 @@ def test_external_status_honors_format(monkeypatch):
         "ready": True,
         "browser": "Chrome/146",
     }
+
+
+def test_external_status_reads_the_cdp_variable(monkeypatch):
+    monkeypatch.setattr(
+        external_browser, "_version", lambda endpoint=None: {"Browser": "Chrome/146"}
+    )
+    monkeypatch.setenv("GOOFISH_BROWSER_EXTERNAL_CDP", "10.0.0.6:9444")
+    result = runner.invoke(app, ["external", "status"])
+    assert result.exit_code == 0
+    assert json.loads(result.stdout)["endpoint"] == "http://10.0.0.6:9444"
 
 
 def test_external_status_keeps_an_explicit_table_when_stdout_is_not_a_terminal(monkeypatch):

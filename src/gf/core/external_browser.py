@@ -18,6 +18,7 @@ from loguru import logger
 from playwright.async_api import async_playwright
 
 from . import paths
+from .browser import BROWSER_ENDPOINT_ENV
 from .browser_cookie import ALLOWED_HOSTS
 from .crypto import decrypt_cookies, encrypt_cookies
 from .errors import AuthRequiredError, BrowserBackendError, GoofishError
@@ -38,12 +39,11 @@ DEFAULT_ENDPOINT = "127.0.0.1:9222"
 
 
 def resolve_endpoint(raw: str | None = None) -> str:
-    """Return the normalized CDP endpoint from the argument or `GOOFISH_BROWSER`."""
-    value = (raw or "").strip()
-    if not value:
-        mode = os.environ.get("GOOFISH_BROWSER", "").strip()
-        if mode.lower().startswith("external:"):
-            value = mode.split(":", 1)[1].strip()
+    """Return the normalized CDP endpoint.
+
+    Order: the argument, `GOOFISH_BROWSER_EXTERNAL_CDP`, then `127.0.0.1:9222`.
+    """
+    value = (raw or "").strip() or os.environ.get(BROWSER_ENDPOINT_ENV, "").strip()
     if not value:
         value = DEFAULT_ENDPOINT
     endpoint = value if "://" in value else "http://" + value
@@ -64,7 +64,7 @@ def resolve_endpoint(raw: str | None = None) -> str:
     ):
         raise BrowserBackendError(
             f"Invalid CDP address: {value!r}; expected host:port",
-            hint="For example, GOOFISH_BROWSER=external:127.0.0.1:9222.",
+            hint=f"For example, {BROWSER_ENDPOINT_ENV}=127.0.0.1:9222.",
         )
     host = f"[{parsed.hostname}]" if ":" in parsed.hostname else parsed.hostname
     return f"{parsed.scheme}://{host}:{port}"

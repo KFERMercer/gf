@@ -4,6 +4,9 @@ Managed mode launches a local Chrome that gf owns. External mode connects to an
 external browser and keeps the same page and the session that survived manual
 verification. The notes below describe the managed mode.
 
+`GOOFISH_BROWSER` selects the mode (`managed` by default). The external CDP address comes
+from `GOOFISH_BROWSER_EXTERNAL_CDP`.
+
 1. Prefer the system Chrome (`channel="chrome"`). The Chromium bundled with Playwright
    exposes a bare UA and CDP fingerprint, which risk control targets. A system Chrome
    with real cookies behaves like the browser a normal user runs every day. A server
@@ -53,6 +56,9 @@ from gf.core.session import Session
 
 PROFILES_PARENT = paths.cache_dir() / "profiles"
 
+BROWSER_ENV = "GOOFISH_BROWSER"
+BROWSER_ENDPOINT_ENV = "GOOFISH_BROWSER_EXTERNAL_CDP"
+
 # Taobao signing cookies cross .taobao.com; other cookies default to .goofish.com.
 # The mapping only covers legacy flat dicts that carry no domain. Records with a domain
 # keep it.
@@ -77,17 +83,17 @@ _BROWSER_ALIASES = {
 
 def browser_mode() -> str:
     """Return `managed` or `external` according to `GOOFISH_BROWSER`."""
-    raw = os.environ.get("GOOFISH_BROWSER", "").strip().lower()
+    raw = os.environ.get(BROWSER_ENV, "").strip().lower()
     if not raw:
         return "managed"
     if raw in _BROWSER_ALIASES:
         return _BROWSER_ALIASES[raw]
-    if raw == "external" or raw.startswith("external:"):
+    if raw == "external":
         return "external"
     raise BrowserBackendError(
-        f"GOOFISH_BROWSER must be managed or external, got {raw!r}",
-        hint="managed lets gf start the browser; external connects to 127.0.0.1:9222 by "
-        "default and also accepts external:host:port.",
+        f"{BROWSER_ENV} must be managed or external, got {raw!r}",
+        hint="managed lets gf start the browser; external connects to the CDP address in "
+        f"{BROWSER_ENDPOINT_ENV}.",
     )
 
 
@@ -95,7 +101,8 @@ _BROWSER_HELP = (
     "Optional: install Google Chrome; or set GOOFISH_CHROME_PATH=<browser executable>; "
     "or set GOOFISH_CHROME_CHANNEL=chromium to use the Chromium bundled with Playwright "
     "(run `playwright install chromium` first; its fingerprint is easier for risk "
-    "control to flag); or set GOOFISH_BROWSER=external to connect to an external browser."
+    "control to flag); or set GOOFISH_BROWSER=external and "
+    "GOOFISH_BROWSER_EXTERNAL_CDP=<host:port> to connect to an external browser."
 )
 
 
@@ -164,7 +171,7 @@ def _display_executable(headless: bool) -> str | None:
 
 
 _EXTERNAL_HELP = (
-    "Start the external browser, or point GOOFISH_BROWSER=external:<host:port> at its CDP address."
+    "Start the external browser, or point GOOFISH_BROWSER_EXTERNAL_CDP at its CDP address."
 )
 
 
