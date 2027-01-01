@@ -14,10 +14,10 @@ name: gf
 | 用户想做什么 | 读 |
 |---|---|
 | 发商品、上架、改价、擦亮、下架 | `references/publish.md` |
-| 回买家消息、议价、催付、售后 | `references/reply.md` |
 | 发布前检查、这话能不能说、被限流了怎么办 | `references/risk-guard.md` |
-| 店铺没流量、曝光掉了、查原因 | `references/diagnosis.md` |
 | 作为买家找东西、比价、看商品详情 | `references/browse-goods.md` |
+| 回复消息、议价、催付、售后 | `references/reply.md` |
+| 店铺没流量、曝光掉了、查原因 | `references/diagnosis.md` |
 
 这些任务可以组合使用。发布前和发消息前都要先过 `references/risk-guard.md`。
 
@@ -98,30 +98,30 @@ gf auth status
 
 | 文件 | 内容 |
 |---|---|
-| `references/cli-commands.md` | 19 条命令的语法、参数、调用模式和错误码 |
 | `references/accounts.md` | 登录态、cookie 字段 |
-| `references/installation.md` | 安装入口、升级和卸载 |
-| `references/env-vars.md` | 环境变量速查表 |
-| `references/concepts.md` | 闲气值、流量池、擦亮、限流、违规类型 |
-| `references/browse-goods.md` | 买家视角搜索、比价和商品详情 |
-| `references/publish.md` | 发布流程，从信息收集到确认发布 |
-| `references/title-formula.md` | 标题五段式和描述骨架 |
-| `references/category-selection.md` | 类目选择和错放代价 |
-| `references/image-checklist.md` | 图片硬性规则和上传流程 |
-| `references/common-pitfalls.md` | 发布常见坑和反馈循环 |
-| `references/reply.md` | 回消息流程，从拉会话到发送 |
-| `references/intent-classification.md` | 买家意图分类 |
 | `references/bargain-ladder.md` | 议价三档和话术 |
-| `references/tone-guide.md` | 卖家语气调教 |
-| `references/risk-guard.md` | 三道闸门和拒绝框架 |
-| `references/forbidden-words.md` | 违禁词和绝对化词表 |
-| `references/external-contact-keywords.md` | 外联词正则和合规替换 |
-| `references/publish-red-lines.md` | 发布行为红线和检查清单 |
-| `references/x5sec-recovery.md` | RGV587 风控恢复步骤 |
+| `references/browse-goods.md` | 买家视角搜索、比价和商品详情 |
+| `references/category-selection.md` | 类目选择和错放代价 |
+| `references/cli-commands.md` | 19 条命令的语法、参数、调用模式和错误码 |
+| `references/common-pitfalls.md` | 发布常见坑和反馈循环 |
+| `references/concepts.md` | 闲气值、流量池、擦亮、限流、违规类型 |
 | `references/diagnosis.md` | 诊断三步法和归因输出格式 |
 | `references/diagnosis-workflow.md` | 四条诊断路径 |
-| `references/traffic-drop-causes.md` | 流量下跌归因清单 |
+| `references/env-vars.md` | 环境变量速查表 |
+| `references/external-contact-keywords.md` | 外联词正则和合规替换 |
+| `references/forbidden-words.md` | 违禁词和绝对化词表 |
+| `references/image-checklist.md` | 图片硬性规则和上传流程 |
+| `references/installation.md` | 安装入口、升级和卸载 |
+| `references/intent-classification.md` | 买家意图分类 |
+| `references/publish.md` | 发布流程，从信息收集到确认发布 |
+| `references/publish-red-lines.md` | 发布行为红线和检查清单 |
 | `references/rank-factors.md` | 搜索排名因子 |
+| `references/reply.md` | 回消息流程，从拉会话到发送 |
+| `references/risk-guard.md` | 三道闸门和拒绝框架 |
+| `references/title-formula.md` | 标题五段式和描述骨架 |
+| `references/tone-guide.md` | 卖家语气调教 |
+| `references/traffic-drop-causes.md` | 流量下跌归因清单 |
+| `references/x5sec-recovery.md` | RGV587 风控恢复步骤 |
 
 ## 工作流惯例
 
