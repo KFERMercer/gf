@@ -31,7 +31,7 @@ google-chrome --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222
 gf external run search items '机械键盘'
 ```
 
-`GOOFISH_BROWSER=external` 时，CDP 地址从 `GOOFISH_BROWSER_EXTERNAL_CDP` 读，格式是 `主机:端口`。地址无效或连接失败，命令直接退出，不启动本机浏览器。
+`GOOFISH_BROWSER=external` 时，CDP 地址从 `GOOFISH_BROWSER_EXTERNAL_CDP` 读取，格式是 `主机:端口`。地址无效或连接失败时，命令直接退出，不启动本机浏览器。
 
 命令行一次只在一个外部浏览器上跑一个任务，用文件锁串行。命令结束只断开控制连接，页面、sessionStorage 和人工验证后的上下文继续保留。
 

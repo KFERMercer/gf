@@ -1,6 +1,6 @@
 # 环境变量速查表
 
-gf 只读取下表列出的 `GOOFISH_*` 变量。环境变量只影响当前进程；要跨命令使用，先 `export`，或在每条命令前带上。路径变量支持 `~`。数值类变量填非整数时回退到默认值。
+gf 只读取下表列出的 `GOOFISH_*` 变量。环境变量只影响当前进程。要跨命令使用，先 `export`，或在每条命令前带上。路径变量支持 `~`。数值类变量填非整数时回退到默认值。
 
 ## 账号与登录
 
@@ -9,7 +9,7 @@ gf 只读取下表列出的 `GOOFISH_*` 变量。环境变量只影响当前进�
 | `GOOFISH_AUTO_REFRESH_TOKEN` | 设为 `0` 时关闭命令里的自动刷新。显式 `gf auth refresh` 不受影响 | 未设置（刷新开启） |
 | `GOOFISH_IM_TOKEN` | 直接使用指定的 IM accessToken，不读缓存也不调接口。token 是敏感信息，不要写进日志 | 无 |
 | `GOOFISH_NO_CHROME_BOOTSTRAP` | 设为 `1` 时，缺少 `cookies.json` 不从本机浏览器自动导入。不影响显式 `gf auth login` | 未设置 |
-| `GOOFISH_QR_TIMEOUT` | `gf auth login --qr` 等待扫码的秒数。`--qr-timeout` 优先，非整数回退默认 | `120` |
+| `GOOFISH_QR_TIMEOUT` | `gf auth login --qr` 等待扫码的秒数。非整数时回退到默认值 | `120` |
 | `GOOFISH_TOKEN_TTL` | IM accessToken 缓存有效期（秒），最小 60 | `1800` |
 
 ## 浏览器
@@ -19,7 +19,7 @@ gf 只读取下表列出的 `GOOFISH_*` 变量。环境变量只影响当前进�
 | `GOOFISH_BROWSER` | 浏览器模式：`managed` 或 `external`；`managed` 的别名有 `playwright`、`local`、`chrome` | `managed` |
 | `GOOFISH_BROWSER_EXTERNAL_CDP` | external 模式的 CDP 地址，`主机:端口` 或 `http(s)://主机:端口` | `127.0.0.1:9222` |
 | `GOOFISH_CHROME_CHANNEL` | Playwright channel；`chromium` 用 Playwright 自带的 Chromium，需先 `playwright install chromium`；空串不传 channel | `chrome` |
-| `GOOFISH_CHROME_PATH` | managed 模式的浏览器可执行文件路径，优先于 `GOOFISH_CHROME_CHANNEL`；路径不存在会报错 | 无 |
+| `GOOFISH_CHROME_PATH` | managed 模式的浏览器可执行文件路径，优先于 `GOOFISH_CHROME_CHANNEL` | 无 |
 | `GOOFISH_HEADLESS` | 设为 `1` 时无窗口启动 managed 浏览器，会提高风控概率 | 未设置（有窗口） |
 
 ## 写操作护栏
