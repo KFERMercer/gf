@@ -31,7 +31,7 @@ PyPI 发布全自动。业务 PR 合入 main 后，release-please 按 Convention
 
 tag 必须通过 `scripts/check.py` 才能上传：构建、在构建出的 wheel 上跑 Python 3.11 测试、lint、敏感标识扫描和版本契约检查。上传的就是测试过的那份 wheel。手工推 tag 和手工运行 publisher 受同样的检查约束，不能从 main 分支直接运行 publisher 上传。
 
-上传前用 PyPI 官方 Simple JSON 安装索引，对照已存在文件的 SHA256，不一致就拒绝。上传使用专用的 pypi environment 和 OIDC，没有长期 PyPI API token。只有上传 job 有 `id-token:write`，安装验证 job 没有这个权限。
+上传前用 PyPI 官方 Simple JSON 安装索引，对照已存在文件的 SHA256，不一致就拒绝。项目首次发布时安装索引还没有该名字，404 视为尚无已发布文件。上传使用专用的 pypi environment 和 OIDC，没有长期 PyPI API token。只有上传 job 有 `id-token:write`，安装验证 job 没有这个权限。
 
 上传后从 PyPI 安装精确版本，验证 CLI 版本，并对照发布工件哈希。安装索引还没可见时最多有限重试 10 次。新版本 JSON 路由返回的 404 不当作安装索引可见。失败明确保留失败状态，不能把上传成功当成安装验证成功。
 

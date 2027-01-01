@@ -41,6 +41,7 @@ def main() -> None:
 
     Retries for up to ten attempts with 15 second gaps while PyPI catches up.
     `--existing-only` compares the artifacts already on PyPI and stops there.
+    A project that is not on PyPI yet counts as having no existing artifacts.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version")
@@ -61,8 +62,14 @@ def main() -> None:
                     "Cache-Control": "no-cache",
                 },
             )
-            with urllib.request.urlopen(request, timeout=20) as response:
-                data = json.load(response)
+            try:
+                with urllib.request.urlopen(request, timeout=20) as response:
+                    data = json.load(response)
+            except urllib.error.HTTPError as exc:
+                if exc.code == 404 and args.existing_only:
+                    print("New PyPI project; no existing artifacts")
+                    return
+                raise
             wheel_prefix = "gfsk-" + args.version + "-"
             sdists = {"gfsk-" + args.version + ".tar.gz"}
             files = {
