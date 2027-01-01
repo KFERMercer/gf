@@ -145,6 +145,37 @@ def test_external_endpoint_accepts_host_port_and_the_cdp_variable(monkeypatch):
         external_browser.resolve_endpoint("127.0.0.1")
 
 
+@pytest.mark.parametrize("value", ["external:127.0.0.1:9222", "docker", "127.0.0.1:9222"])
+def test_an_invalid_browser_mode_fails_before_the_command_runs(monkeypatch, value):
+    """Every command checks the mode, including ones that never open a browser."""
+    monkeypatch.setenv("GOOFISH_BROWSER", value)
+    for args in (["external", "status"], ["search", "items", "键盘"], ["version"]):
+        result = runner.invoke(app, args)
+        assert result.exit_code == 1
+        assert f"GOOFISH_BROWSER must be managed or external, got {value!r}" in result.output
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--help"],
+        ["external", "--help"],
+        ["external", "status", "--help"],
+        ["search", "items", "--help"],
+    ],
+)
+def test_help_never_checks_the_browser_mode(monkeypatch, args):
+    """A broken environment must not block reading the help."""
+    monkeypatch.setenv("GOOFISH_BROWSER", "docker")
+    assert runner.invoke(app, args).exit_code == 0
+
+
+@pytest.mark.parametrize("value", ["managed", "external", "playwright", "local", "chrome"])
+def test_every_documented_browser_mode_passes_validation(monkeypatch, value):
+    monkeypatch.setenv("GOOFISH_BROWSER", value)
+    assert runner.invoke(app, ["version"]).exit_code == 0
+
+
 @pytest.mark.parametrize("signal", ["新会话", "平台确认"])
 async def test_external_login_waits_for_proof_of_a_new_login(monkeypatch, instant, signal):
     """The external browser already holds old cookies.

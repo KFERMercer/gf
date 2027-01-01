@@ -11,6 +11,7 @@ from loguru import logger
 from typer.core import TyperCommand
 
 from gf.core import GoofishError, iter_commands
+from gf.core.browser import browser_mode
 from gf.core.errors import PartialResultError
 from gf.core.output import Format, render
 from gf.core.registry import Command, discover
@@ -23,6 +24,19 @@ app = typer.Typer(
     add_completion=False,
 )
 app.add_typer(external_app, name="external")
+
+
+def _exit_with_error(exc: GoofishError) -> None:
+    typer.secho(f"[{type(exc).__name__}] {exc}", fg=typer.colors.RED, err=True)
+    raise typer.Exit(code=exc.exit_code) from exc
+
+
+def _require_valid_browser_mode() -> None:
+    """Reject an unknown GOOFISH_BROWSER before a command runs."""
+    try:
+        browser_mode()
+    except GoofishError as exc:
+        _exit_with_error(exc)
 
 
 class _ItemUpdateCommand(TyperCommand):
@@ -66,6 +80,7 @@ def _wrap(cmd: Command):
     @functools.wraps(cmd.func)
     def wrapper(**kwargs):
         fmt = Format(kwargs.pop("format"))
+        _require_valid_browser_mode()
         try:
             result = cmd.func(**kwargs)
         except PartialResultError as e:
@@ -77,8 +92,7 @@ def _wrap(cmd: Command):
             )
             raise typer.Exit(code=e.exit_code) from e
         except GoofishError as e:
-            typer.secho(f"[{type(e).__name__}] {e}", fg=typer.colors.RED, err=True)
-            raise typer.Exit(code=e.exit_code) from e
+            _exit_with_error(e)
         except Exception as e:
             typer.secho(f"[Error] {e}", fg=typer.colors.RED, err=True)
             logger.exception(e)
@@ -130,6 +144,7 @@ def build_app() -> typer.Typer:
 @app.command(name="version")
 def version_cmd():
     """Print the version number."""
+    _require_valid_browser_mode()
     from gf import __version__
 
     print(f"gfsk {__version__}")
@@ -138,6 +153,7 @@ def version_cmd():
 @app.command(name="list-commands")
 def list_commands(format: str = Format.JSON.value):
     """List every registered command. Meant for debugging."""
+    _require_valid_browser_mode()
     discover()
     rows = [
         {

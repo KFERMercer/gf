@@ -10,7 +10,7 @@ from typing import Annotated
 
 import typer
 
-from gf.core.browser import BROWSER_ENDPOINT_ENV, BROWSER_ENV
+from gf.core.browser import BROWSER_ENDPOINT_ENV, BROWSER_ENV, browser_mode
 from gf.core.errors import GoofishError
 from gf.core.external_browser import probe, resolve_endpoint
 from gf.core.output import Format, render
@@ -28,8 +28,12 @@ def _fail(message: str, code: int = 1) -> None:
 
 
 def _address(ctx: typer.Context, cdp: str | None) -> str:
-    """Resolve the CDP address from the flag, the group flag, or the environment."""
+    """Reject an invalid browser mode, then resolve the CDP address.
+
+    The address comes from the flag, the group flag, or the environment.
+    """
     try:
+        browser_mode()
         endpoint = resolve_endpoint(cdp or ctx.obj)
     except GoofishError as exc:
         _fail(str(exc), exc.exit_code)
