@@ -57,16 +57,17 @@ def _format_option() -> typer.Option:
     )
 
 
+def _cdp_option() -> typer.Option:
+    return typer.Option(
+        "--cdp",
+        help="CDP address in host:port form; overrides GOOFISH_BROWSER_EXTERNAL_CDP",
+    )
+
+
 @app.callback()
 def main(
     ctx: typer.Context,
-    cdp: Annotated[
-        str | None,
-        typer.Option(
-            "--cdp",
-            help="CDP address in host:port form; overrides GOOFISH_BROWSER_EXTERNAL_CDP",
-        ),
-    ] = None,
+    cdp: Annotated[str | None, _cdp_option()] = None,
 ):
     """Select the CDP address used by every subcommand."""
     ctx.obj = cdp
@@ -75,9 +76,7 @@ def main(
 @app.command()
 def status(
     ctx: typer.Context,
-    cdp: Annotated[
-        str | None, typer.Option("--cdp", help="Override the group-level CDP address")
-    ] = None,
+    cdp: Annotated[str | None, _cdp_option()] = None,
     fmt: Annotated[Format, _format_option()] = Format.JSON,
 ):
     """Print whether the CDP endpoint is reachable."""
@@ -98,9 +97,7 @@ def status(
 )
 def run(
     ctx: typer.Context,
-    cdp: Annotated[
-        str | None, typer.Option("--cdp", help="Override the group-level CDP address")
-    ] = None,
+    cdp: Annotated[str | None, _cdp_option()] = None,
 ):
     """Run a normal gf command with the external browser."""
     if not ctx.args or ctx.args[0] == "external":
@@ -121,9 +118,7 @@ def login(
             help="QR code timeout in seconds; overrides GOOFISH_QR_TIMEOUT",
         ),
     ] = None,
-    cdp: Annotated[
-        str | None, typer.Option("--cdp", help="Override the group-level CDP address")
-    ] = None,
+    cdp: Annotated[str | None, _cdp_option()] = None,
     fmt: Annotated[Format, _format_option()] = Format.JSON,
 ):
     """Log in with a QR code in the external browser."""
@@ -168,9 +163,7 @@ def browse(
         str, typer.Option("--item-id", help="Item ID that needs manual verification")
     ],
     timeout: Annotated[int, typer.Option(min=30, max=3600)] = 900,
-    cdp: Annotated[
-        str | None, typer.Option("--cdp", help="Override the group-level CDP address")
-    ] = None,
+    cdp: Annotated[str | None, _cdp_option()] = None,
     fmt: Annotated[Format, _format_option()] = Format.JSON,
 ):
     """Keep the current detail page open for manual verification in the external browser."""

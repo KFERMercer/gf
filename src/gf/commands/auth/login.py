@@ -21,6 +21,9 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Annotated
+
+import typer
 
 from gf.core import Strategy, command
 from gf.core.cookie_types import CookieRecord
@@ -50,7 +53,10 @@ def login(
     raw: bool = False,
     browser: str = "auto",
     qr: bool = False,
-    qr_timeout: int | None = None,
+    qr_timeout: Annotated[
+        int | None,
+        typer.Option(help="QR code timeout in seconds; overrides GOOFISH_QR_TIMEOUT"),
+    ] = None,
 ) -> dict[str, object]:
     """Import login state from a browser, a JSON file, a raw string, or a QR code.
 
