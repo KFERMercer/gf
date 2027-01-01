@@ -34,11 +34,9 @@ def _address(ctx: typer.Context, cdp: str | None) -> str:
     """
     try:
         browser_mode()
-        endpoint = resolve_endpoint(cdp or ctx.obj)
+        return resolve_endpoint(cdp or ctx.obj)
     except GoofishError as exc:
         _fail(str(exc), exc.exit_code)
-        raise
-    return endpoint
 
 
 def _env(address: str) -> dict[str, str]:
