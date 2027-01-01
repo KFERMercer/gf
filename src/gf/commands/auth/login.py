@@ -29,9 +29,9 @@ from gf.core import Strategy, command
 from gf.core.cookie_types import CookieRecord
 from gf.core.errors import AuthRequiredError
 from gf.core.session import (
-    DEFAULT_COOKIE_PATH,
     _coerce_records,
     _records_to_flat,
+    resolve_cookie_path,
     write_cookies_json,
 )
 
@@ -60,10 +60,10 @@ def login(
 ) -> dict[str, object]:
     """Import login state from a browser, a JSON file, a raw string, or a QR code.
 
-    Writes the imported cookies to `cookies.json` in the config directory and
-    rejects imports that lack `unb` or `_m_h5_tk`.
+    Writes the imported cookies to the resolved cookie path and rejects imports
+    that lack `unb` or `_m_h5_tk`.
     """
-    target = DEFAULT_COOKIE_PATH
+    target = resolve_cookie_path()
 
     if qr:
         # QR mode opens its own Playwright browser, so other source options are
