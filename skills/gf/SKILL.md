@@ -100,6 +100,7 @@ gf auth status
 |---|---|
 | `references/cli-commands.md` | 19 条命令的语法、参数、调用模式和错误码 |
 | `references/accounts.md` | 登录态、cookie 字段 |
+| `references/installation.md` | 安装入口、升级和卸载 |
 | `references/env-vars.md` | 环境变量速查表 |
 | `references/concepts.md` | 闲气值、流量池、擦亮、限流、违规类型 |
 | `references/browse-goods.md` | 买家视角搜索、比价和商品详情 |
