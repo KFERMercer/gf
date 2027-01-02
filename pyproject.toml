@@ -10,8 +10,8 @@ readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.11"
 authors = [
-  { name = "fancy", email = "saral96@mail.com" },
   { name = "KFERMercer", email = "KFER.Mercer@gmail.com" },
+  { name = "fancy", email = "saral96@mail.com" },
 ]
 keywords = ["xianyu", "goofish", "cli", "automation"]
 classifiers = [
