@@ -1,6 +1,6 @@
 ---
 description: |
-    闲鱼（goofish.com）自动化技能，底层是 gfsk 命令行工具。何时激活：
+    全能的闲鱼 skill，底层是 gfsk 命令行工具。何时激活：
     用户提到闲鱼、咸鱼、xianyu、xy、goofish、gf、二手、挂闲置、回买家消息、发商品到闲鱼，
     或问 gf 怎么用、有哪些能力。覆盖浏览、发布商品、回复买家消息、风控合规预检、店铺和商品诊断等任务。
 name: gf
@@ -59,25 +59,33 @@ gf auth status
 `item view`、`search items`，以及登录态过期时的免密刷新都要浏览器。
 其余命令走 HTTP 或 WebSocket，例如 `message list-chats` 和 `message history`。
 
+Linux 没有桌面时，先装 Xvfb 虚拟显示。gf 检测到没有 `DISPLAY` 且系统装了 Xvfb 时
+会自动启动它，浏览器按有窗口模式运行。不要设 `GOOFISH_HEADLESS=1`。
+
 需要浏览器时，按下面的顺序用第一个当前可用的。用户没指定浏览器时不用问，自己决定。
+第 1 项不可用、本机也没有 Chromium 系浏览器时，报告用户，然后装 Playwright 自带的 Chromium。
 
 1. 默认 CDP 连接，缺省地址为 `127.0.0.1:9222`。先跑 `gf external status`：`ready` 为 `true`
    就用 `gf external run <命令>`，否则走第 2 项。地址变了就加 `--cdp 主机:端口`，或设
    `GOOFISH_BROWSER_EXTERNAL_CDP=主机:端口`。
 2. 系统 Chrome。这是默认值，直接跑命令，不用设变量。
-3. Playwright 自带的 Chromium。设 `GOOFISH_CHROME_CHANNEL=chromium`。
-   没下载过先跑 `playwright install chromium`。
-4. 其他 Chromium 系浏览器，例如 `msedge`、`chrome-beta`。同样用
-   `GOOFISH_CHROME_CHANNEL` 指定，值用 Playwright 认识的 channel 名。
+3. 系统中其他 Chromium 系浏览器，例如 `/usr/bin/chromium`、`msedge`、`chrome-beta`。
+   用 `GOOFISH_CHROME_PATH` 指向可执行文件，或用 `GOOFISH_CHROME_CHANNEL` 指定
+   Playwright 认识的 channel 名。环境里已有这个浏览器时用它，省掉下载浏览器。
+4. Playwright 自带的 Chromium。设 `GOOFISH_CHROME_CHANNEL=chromium`。
+   没下载过时报告用户，然后跑 `playwright install chromium`。`playwright` 不在 `PATH` 时，
+   用 gf 所在环境的 Python 跑 `python -m playwright install chromium`。
 
+第 3 项和第 4 项需要环境变量。环境变量只影响当前进程，每条开浏览器的命令都要带上。
+`GOOFISH_CHROME_PATH` 和 `GOOFISH_CHROME_CHANNEL` 同时设置时，前者优先。
 `gf` 只启动 Chromium 系浏览器。Playwright 的 Firefox 和 WebKit 用不了。
 
 第 2 到第 4 项是否可用，只能看命令输出。报下面的错就换下一项。
 
 | 报错 | 原因 | 下一步 |
 |---|---|---|
-| `Chromium distribution 'chrome' is not found at ...` | 没装系统 Chrome | 换第 3 项 |
-| `Executable doesn't exist at ...` | 自带的 Chromium 没下载 | 跑 `playwright install chromium` |
+| `Chromium distribution 'chrome' is not found at ...` | 没装系统 Chrome | 换第 3 项或第 4 项 |
+| `Executable doesn't exist at ...` | 自带的 Chromium 没下载 | 跑 `playwright install chromium`，或换第 3 项 |
 | `Unsupported chromium channel ...` | channel 名写错，Playwright 直接抛异常 | 换成 Playwright 认识的 channel 名 |
 
 只有浏览器启动失败才换项，退出码是 1。

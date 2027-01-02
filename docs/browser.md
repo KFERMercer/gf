@@ -17,10 +17,14 @@ gf 按 `GOOFISH_BROWSER` 选择浏览器路径：
 默认使用系统 Chrome（`channel=chrome`）。也可以用环境变量指定：
 
 - `GOOFISH_CHROME_PATH=/path/to/chrome`：指定可执行文件，优先于 channel。
-- `GOOFISH_CHROME_CHANNEL=chromium`：使用 Playwright 自带 Chromium（需先 `playwright install chromium`，指纹更易被风控）。空串不传 channel。
-- `GOOFISH_HEADLESS=1`：无桌面环境时改用 headless（可能触发风控）。
+- `GOOFISH_CHROME_CHANNEL=chromium`：使用 Playwright 自带的 Chromium（需先 `playwright install chromium`，指纹更易被风控）。环境里没有可用浏览器时，报告用户并安装它。`playwright` 不在 `PATH` 时，用 gf 所在环境的 Python 跑 `python -m playwright install chromium`。空串不传 channel。
+- `GOOFISH_HEADLESS=1`：无窗口启动 managed 浏览器，容易触发风控。不要用。Linux 无桌面时装 Xvfb 虚拟显示，浏览器按有窗口模式运行。见 [Agent 安装指南](agent-install.md) 第 3 节。
+
+`GOOFISH_CHROME_PATH` 和 `GOOFISH_CHROME_CHANNEL` 只影响当前进程，每条命令都要带上。两个同时设置时，前者优先。
 
 每个命令使用独立临时 profile，避免 SingletonLock；登录态从 CLI 的登录文件注入。
+
+Linux 没有 `DISPLAY` 和 `WAYLAND_DISPLAY` 时，如果系统装了 Xvfb，gf 会自动启动临时虚拟显示，浏览器仍按有窗口模式运行。需要自己截图时，手动启动 Xvfb 并设 `DISPLAY`。
 
 ## external
 
@@ -32,6 +36,8 @@ gf external run search items '机械键盘'
 ```
 
 `GOOFISH_BROWSER=external` 时，CDP 地址从 `GOOFISH_BROWSER_EXTERNAL_CDP` 读取，格式是 `主机:端口`。地址无效或连接失败时，命令直接退出，不启动本机浏览器。
+
+备选：用户有真实浏览器时，无桌面环境也可跑 `gf external login`，在真实浏览器里扫码。步骤见 [Agent 安装指南](agent-install.md) 第 3 节。
 
 命令行一次只在一个外部浏览器上跑一个任务，用文件锁串行。命令结束只断开控制连接，页面、sessionStorage 和人工验证后的上下文继续保留。
 
@@ -58,7 +64,7 @@ gf external run search items '机械键盘'
 |---|---|
 | `GOOFISH_BROWSER` | 浏览器模式：`managed`（默认）或 `external` |
 | `GOOFISH_BROWSER_EXTERNAL_CDP` | external 模式的 CDP 地址：`主机:端口`，默认 `127.0.0.1:9222` |
-| `GOOFISH_HEADLESS=1` | managed 模式使用 headless |
+| `GOOFISH_HEADLESS=1` | managed 模式使用 headless，容易触发风控；无桌面环境装 Xvfb，不要开 |
 | `GOOFISH_CHROME_PATH` | managed 模式的浏览器可执行文件 |
 | `GOOFISH_CHROME_CHANNEL` | managed 模式的 Playwright channel |
 | `GOOFISH_QR_TIMEOUT` | 扫码超时秒数 |
