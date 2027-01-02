@@ -9,7 +9,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square)](https://github.com/KFERMercer/gf/blob/main/LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/KFERMercer/gf/release.yml?label=CI&style=flat-square)](https://github.com/KFERMercer/gf/actions/workflows/release.yml)
 
-[能做什么](#能做什么) · [安装与卸载](#安装与卸载) · [更多内容](#更多内容) · [合规与许可](#合规与许可)
+[能做什么](#能做什么) · [安装与卸载](#安装与卸载) · [使用方法](#使用方法) · [合规与许可](#合规与许可) · [更多内容](#更多内容)
 
 </div>
 
@@ -39,10 +39,42 @@
 /gf 卸载闲鱼 skill
 ```
 
+## 使用方法
+
+装好后，想做什么直接跟 Agent 说，例如：
+
+```text
+上闲鱼看看 2000 以内有什么性价比高的显卡
+```
+
+```text
+帮我回下闲鱼消息，有什么需要我处理的事马上汇报
+```
+
+```text
+根据我给你的照片起草商品信息，然后帮我上架闲鱼
+```
+
+```text
+最近闲鱼商品没流量，帮我查查原因
+```
+
+```text
+擦亮我闲鱼上的商品
+```
+
+## 合规与许可
+
+`gf` 仅授权用于自动化运营你自己的闲鱼账号。以下用途不在授权范围内，包括刷单、虚假交易、炒作信用、黑灰产批量铺货、面向第三方的商业化 SaaS 和数据爬取贩卖。使用本工具即表示你同意遵守《闲鱼用户服务协议》和《淘宝平台服务协议》。完整边界见[合规声明](https://github.com/KFERMercer/gf/blob/main/docs/compliance.md)。
+
+本项目按 Apache-2.0 许可发布。许可证文本见 [LICENSE](https://github.com/KFERMercer/gf/blob/main/LICENSE)。部分代码来自 [goofish-cli](https://github.com/fancyboi999/goofish-cli)，版权归属见 [NOTICE](https://github.com/KFERMercer/gf/blob/main/NOTICE)。
+
+使用本工具产生的一切后果由使用者自行承担。作者不对账号封禁、资金损失和法律纠纷负责。
+
 ## 更多内容
 
 <details>
-<summary>如果你是 Agent，想了解更多项目细节，请阅读</summary>
+<summary>如果你是 Agent，想了解更多项目技术细节，请阅读</summary>
 
 gf 是专为 Agent 设计的闲鱼（goofish.com）的自动化 CLI。它用签名直接调用闲鱼网关，用浏览器或 WebSocket 补足网关拿不到的数据。Agent 通过命令行完成发布、回复和查询。人类只跟 Agent 说需求，不用打开闲鱼，也不用接触 CLI。
 
@@ -91,14 +123,6 @@ skill 目录在仓库的 `skills/gf/`，wheel 里不带它。
 | [参与贡献](https://github.com/KFERMercer/gf/blob/main/CONTRIBUTING.md) | 环境搭建、加命令、测试和验证要求 |
 
 </details>
-
-## 合规与许可
-
-`gf` 仅授权用于自动化运营你自己的闲鱼账号。以下用途不在授权范围内，包括刷单、虚假交易、炒作信用、黑灰产批量铺货、面向第三方的商业化 SaaS 和数据爬取贩卖。使用本工具即表示你同意遵守《闲鱼用户服务协议》和《淘宝平台服务协议》。完整边界见[合规声明](https://github.com/KFERMercer/gf/blob/main/docs/compliance.md)。
-
-本项目按 Apache-2.0 许可发布。许可证文本见 [LICENSE](https://github.com/KFERMercer/gf/blob/main/LICENSE)。部分代码来自 [goofish-cli](https://github.com/fancyboi999/goofish-cli)，版权归属见 [NOTICE](https://github.com/KFERMercer/gf/blob/main/NOTICE)。
-
-使用本工具产生的一切后果由使用者自行承担。作者不对账号封禁、资金损失和法律纠纷负责。
 
 ---
 
