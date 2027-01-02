@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "gfsk"
-version = "0.13.1"
+version = "0.13.2"
 description = "闲鱼 skill 配套 CLI，为 Agent 提供结构化命令"
 readme = "README.md"
 license = { text = "Apache-2.0" }
