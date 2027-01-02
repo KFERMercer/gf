@@ -7,7 +7,7 @@
 [![PyPI](https://img.shields.io/pypi/v/gfsk?style=flat-square)](https://pypi.org/project/gfsk/)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://github.com/KFERMercer/gf/blob/main/pyproject.toml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square)](https://github.com/KFERMercer/gf/blob/main/LICENSE)
-[![CI](https://github.com/KFERMercer/gf/actions/workflows/ci.yml/badge.svg)](https://github.com/KFERMercer/gf/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/KFERMercer/gf/release.yml?label=CI&style=flat-square)](https://github.com/KFERMercer/gf/actions/workflows/release.yml)
 
 [能做什么](#能做什么) · [安装与卸载](#安装与卸载) · [更多内容](#更多内容) · [合规与许可](#合规与许可)
 
