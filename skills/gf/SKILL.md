@@ -71,7 +71,6 @@ gf auth status
    `GOOFISH_CHROME_CHANNEL` 指定，值用 Playwright 认识的 channel 名。
 
 `gf` 只启动 Chromium 系浏览器。Playwright 的 Firefox 和 WebKit 用不了。
-环境变量只影响当前这条命令，每次调用都要带上。完整列表见 `references/env-vars.md`。
 
 第 2 到第 4 项是否可用，只能看命令输出。报下面的错就换下一项。
 
