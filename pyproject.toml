@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "gfsk"
 version = "0.12.10"
-description = "闲鱼 CLI — 为闲鱼自动化运营提供结构化命令。"
+description = "闲鱼 skill 配套 CLI，为 Agent 提供结构化命令"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.11"
